@@ -1,0 +1,30 @@
+{
+  "name": "@manacommunityapp/workforce-portal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@manacommunityapp/api-sdk": "^0.1.5",
+    "@manacommunityapp/auth-sdk": "^0.1.2",
+    "@manacommunityapp/config": "^0.1.0",
+    "@manacommunityapp/types": "^0.1.1",
+    "@manacommunityapp/ui-kit": "^0.1.1",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.2.4",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "tailwindcss": "^4.2.4",
+    "typescript": "~6.0.2",
+    "vite": "^8.2.0"
+  }
+}

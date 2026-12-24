@@ -1,0 +1,248 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { getPortalAccessRule, hasAnyRole } from '@manacommunityapp/auth-sdk';
+import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
+import { createAuthApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
+import type { HrOrganizationSummary } from '@manacommunityapp/types';
+import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Select, Spinner } from '@manacommunityapp/ui-kit';
+import { api, workforceApi } from './lib/api';
+import OverviewPage from './OverviewPage';
+import DirectoryAttendancePage from './DirectoryAttendancePage';
+import SkillPassportPage from './SkillPassportPage';
+import WorkforcePoolPage from './WorkforcePoolPage';
+import JobBoardPage from './JobBoardPage';
+import DutyHandoverPage from './DutyHandoverPage';
+import IntegrationsPage from './IntegrationsPage';
+import ForecastingPage from './ForecastingPage';
+import './index.css';
+
+const portalName = 'Mana Workforce';
+const auth = createAuthApi(api);
+const workforceRule = getPortalAccessRule('workforce');
+
+const navGroups = [
+  {
+    id: 'core-hrm',
+    title: 'Core HRM',
+    items: [
+      { id: 'overview', label: 'Overview', href: '/' },
+      { id: 'directory', label: 'Directory & Attendance', href: '/directory' },
+    ],
+  },
+  {
+    id: 'workforce-360',
+    title: 'Workforce 360',
+    items: [
+      { id: 'skill-passport', label: 'Skill Passport', href: '/skill-passport' },
+      { id: 'workforce-pool', label: 'Workforce Pool', href: '/workforce-pool' },
+      { id: 'job-board', label: 'Job Board', href: '/job-board' },
+      { id: 'duty-handover', label: 'Duty Handover', href: '/duty-handover' },
+      { id: 'integrations', label: 'Integrations', href: '/integrations' },
+      { id: 'forecasting', label: 'Forecasting', href: '/forecasting' },
+    ],
+  },
+];
+
+const ROUTE_TO_ID: Record<string, string> = {
+  '/': 'overview',
+  '/directory': 'directory',
+  '/skill-passport': 'skill-passport',
+  '/workforce-pool': 'workforce-pool',
+  '/job-board': 'job-board',
+  '/duty-handover': 'duty-handover',
+  '/integrations': 'integrations',
+  '/forecasting': 'forecasting',
+};
+
+type Session =
+  | { status: 'loading' }
+  | { status: 'signed-out' }
+  | { status: 'ready'; user: StoredUser }
+  | { status: 'error'; message: string };
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+}
+
+function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
+  const [pathname, setPathname] = useState(() => (window.location.pathname in ROUTE_TO_ID ? window.location.pathname : '/'));
+  const [organizations, setOrganizations] = useState<HrOrganizationSummary[]>([]);
+  const [activeOrgId, setActiveOrgId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const sync = () => setPathname(window.location.pathname in ROUTE_TO_ID ? window.location.pathname : '/');
+    window.addEventListener('popstate', sync);
+    if (!(window.location.pathname in ROUTE_TO_ID)) window.history.replaceState(null, '', '/');
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    workforceApi.getMyOrganizations()
+      .then((orgs) => {
+        if (!active) return;
+        setOrganizations(orgs);
+        if (orgs.length > 0) setActiveOrgId((prev) => (prev && orgs.some((o) => o.id === prev) ? prev : orgs[0].id));
+      })
+      .catch(() => {
+        if (active) setOrganizations([]);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const isManager = hasAnyRole(user.role, user.roles, [
+    'SUPER_ADMIN', 'ADMIN', 'COMMUNITY_ADMIN', 'SOCIETY_ADMIN',
+    'ESTATE_MANAGER', 'FACILITY_MANAGER', 'FACILITY_ADMIN',
+    'HR_ADMIN', 'HR_MANAGER', 'HR_LINE_MANAGER', 'VENDOR', 'VENDOR_ADMIN',
+  ]);
+
+  const navigate = (href: string) => {
+    if (window.location.pathname !== href) window.history.pushState(null, '', href);
+    setPathname(href);
+  };
+
+  const activeItemId = ROUTE_TO_ID[pathname] ?? 'overview';
+
+  return (
+    <PortalAccessProvider
+      portal="workforce"
+      subject={user}
+      rule={workforceRule}
+      fallback={<main className="grid min-h-screen place-items-center"><Spinner label="Verifying workforce access" /></main>}
+      denied={(decision) => (
+        <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6">
+          <Card>
+            <CardContent className="space-y-4 p-6">
+              <PageHeader title="Workforce portal unavailable" description={decision.message} />
+              <Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button>
+            </CardContent>
+          </Card>
+        </main>
+      )}
+    >
+      <AppShell
+        brand={<span className="font-bold text-emerald-700">Mana</span>}
+        portalName={portalName}
+        activeItemId={activeItemId}
+        navGroups={navGroups}
+        onNavigate={(item) => { if (item.href) navigate(item.href); }}
+        headerActions={
+          <div className="flex flex-wrap items-center gap-3">
+            {organizations.length > 0 ? (
+              <Select
+                id="active-hrm-org"
+                aria-label="Active organisation"
+                className="w-52"
+                value={activeOrgId ?? ''}
+                onChange={(e) => setActiveOrgId(e.target.value ? Number(e.target.value) : null)}
+              >
+                {organizations.map((org) => (
+                  <option key={org.id} value={org.id}>{org.organizationName}</option>
+                ))}
+              </Select>
+            ) : null}
+            <Badge variant="success">{isManager ? 'HR / Manager' : 'Employee'}</Badge>
+            <Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button>
+          </div>
+        }
+      >
+        {activeItemId === 'directory' ? (
+          <DirectoryAttendancePage orgId={activeOrgId} isManager={isManager} />
+        ) : activeItemId === 'skill-passport' ? (
+          <SkillPassportPage />
+        ) : activeItemId === 'workforce-pool' ? (
+          <WorkforcePoolPage orgId={activeOrgId} isManager={isManager} />
+        ) : activeItemId === 'job-board' ? (
+          <JobBoardPage orgId={activeOrgId} isManager={isManager} />
+        ) : activeItemId === 'duty-handover' ? (
+          <DutyHandoverPage orgId={activeOrgId} isManager={isManager} />
+        ) : activeItemId === 'integrations' ? (
+          <IntegrationsPage orgId={activeOrgId} isManager={isManager} />
+        ) : activeItemId === 'forecasting' ? (
+          <ForecastingPage orgId={activeOrgId} isManager={isManager} />
+        ) : (
+          <OverviewPage orgId={activeOrgId} organizations={organizations} isManager={isManager} onNavigate={navigate} />
+        )}
+      </AppShell>
+    </PortalAccessProvider>
+  );
+}
+
+export default function App() {
+  const [session, setSession] = useState<Session>({ status: 'loading' });
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    auth.getMe()
+      .then((user) => { if (active) setSession({ status: 'ready', user }); })
+      .catch((cause: unknown) => {
+        if (!active) return;
+        if (cause instanceof ManaApiError && cause.status === 401) setSession({ status: 'signed-out' });
+        else setSession({ status: 'error', message: errorMessage(cause) });
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await auth.login({ identifier: identifier.trim(), password });
+      setPassword('');
+      setSession({ status: 'ready', user: await auth.getMe() });
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    setBusy(true);
+    try {
+      await auth.logout();
+    } catch {
+      /* ignore expired session */
+    }
+    setSession({ status: 'signed-out' });
+    setBusy(false);
+  }
+
+  if (session.status === 'loading') return <main className="grid min-h-screen place-items-center"><Spinner label="Checking your Mana session" /></main>;
+  if (session.status === 'error') {
+    return (
+      <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6">
+        <Card><CardContent className="space-y-4 p-6"><PageHeader title="Could not verify your session" description={session.message} /><Button onClick={() => window.location.reload()}>Try again</Button></CardContent></Card>
+      </main>
+    );
+  }
+  if (session.status === 'signed-out') {
+    return (
+      <main className="mx-auto grid min-h-screen max-w-md place-items-center p-6">
+        <Card className="w-full">
+          <CardContent className="space-y-5 p-6">
+            <PageHeader title="Sign in to Mana Workforce" description="Use your Mana account to access HR administration, self-service, and Workforce 360." />
+            <form className="space-y-4" onSubmit={handleLogin}>
+              <label className="block space-y-1.5 text-sm font-medium">
+                Email or mobile number
+                <Input id="wf-login-id" autoComplete="username" required value={identifier} onChange={(e) => setIdentifier(e.target.value)} />
+              </label>
+              <label className="block space-y-1.5 text-sm font-medium">
+                Password
+                <Input id="wf-login-pw" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+              </label>
+              {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+              <Button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
+            </form>
+          </CardContent>
+        </Card>
+      </main>
+    );
+  }
+
+  return <WorkforceWorkspace user={session.user} onLogout={() => void handleLogout()} busy={busy} />;
+}
