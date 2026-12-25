@@ -13,6 +13,7 @@ import JobBoardPage from './JobBoardPage';
 import DutyHandoverPage from './DutyHandoverPage';
 import IntegrationsPage from './IntegrationsPage';
 import ForecastingPage from './ForecastingPage';
+import WorkforceHrOpsPage from './WorkforceHrOpsPage';
 import './index.css';
 
 const portalName = 'Mana Workforce';
@@ -26,6 +27,7 @@ const navGroups = [
     items: [
       { id: 'overview', label: 'Overview', href: '/' },
       { id: 'directory', label: 'Directory & Attendance', href: '/directory' },
+      { id: 'hr-ops', label: 'Payroll, Leaves & Compliance', href: '/hr-ops' },
     ],
   },
   {
@@ -45,6 +47,7 @@ const navGroups = [
 const ROUTE_TO_ID: Record<string, string> = {
   '/': 'overview',
   '/directory': 'directory',
+  '/hr-ops': 'hr-ops',
   '/skill-passport': 'skill-passport',
   '/workforce-pool': 'workforce-pool',
   '/job-board': 'job-board',
@@ -147,6 +150,8 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
       >
         {activeItemId === 'directory' ? (
           <DirectoryAttendancePage orgId={activeOrgId} isManager={isManager} />
+        ) : activeItemId === 'hr-ops' ? (
+          <WorkforceHrOpsPage orgId={activeOrgId} isManager={isManager} />
         ) : activeItemId === 'skill-passport' ? (
           <SkillPassportPage />
         ) : activeItemId === 'workforce-pool' ? (
