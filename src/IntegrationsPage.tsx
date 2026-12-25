@@ -25,9 +25,9 @@ export default function IntegrationsPage({ orgId, isManager }: { orgId: number |
         onTimeBonus: String(cfg.onTimeBonus ?? 0),
       });
       const [freshRes, homesRes, sportsRes] = await Promise.all([
-        cfg.freshEnabled ? workforceApi.getFreshDeliveries(orgId).catch(() => []) : Promise.resolve([]),
-        cfg.homesEnabled ? workforceApi.getHomesAssignments(orgId).catch(() => []) : Promise.resolve([]),
-        cfg.sportsEnabled ? workforceApi.getSportsAssignments(orgId).catch(() => []) : Promise.resolve([]),
+        cfg.freshEnabled ? workforceApi.getFreshDeliveries(orgId) : Promise.resolve([]),
+        cfg.homesEnabled ? workforceApi.getHomesAssignments(orgId) : Promise.resolve([]),
+        cfg.sportsEnabled ? workforceApi.getSportsAssignments(orgId) : Promise.resolve([]),
       ]);
       setDeliveries(freshRes);
       setHomesAssignments(homesRes);
@@ -61,6 +61,19 @@ export default function IntegrationsPage({ orgId, isManager }: { orgId: number |
       await refresh();
     } catch (cause) {
       setMessage({ kind: 'error', text: cause instanceof Error ? cause.message : 'Could not save integration settings.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function complete(action: Promise<unknown>) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await action;
+      await refresh();
+    } catch (cause) {
+      setMessage({ kind: 'error', text: cause instanceof Error ? cause.message : 'Could not mark the assignment complete.' });
     } finally {
       setBusy(false);
     }
@@ -127,7 +140,7 @@ export default function IntegrationsPage({ orgId, isManager }: { orgId: number |
                   <Button
                     size="sm"
                     disabled={busy}
-                    onClick={() => void workforceApi.completeFreshDelivery(orgId, r.id, r.estimatedKm ?? 1, true, 5).then(refresh)}
+                    onClick={() => void complete(workforceApi.completeFreshDelivery(orgId, r.id, r.estimatedKm ?? 1, true, 5))}
                   >
                     Mark Complete
                   </Button>
@@ -155,7 +168,7 @@ export default function IntegrationsPage({ orgId, isManager }: { orgId: number |
                   header: 'Action',
                   cell: (r) =>
                     r.status !== 'COMPLETED' ? (
-                      <Button size="sm" disabled={busy} onClick={() => void workforceApi.completeHomesAssignment(orgId, r.id, 5).then(refresh)}>
+                      <Button size="sm" disabled={busy} onClick={() => void complete(workforceApi.completeHomesAssignment(orgId, r.id, 5))}>
                         Mark Complete
                       </Button>
                     ) : '—',
@@ -184,7 +197,7 @@ export default function IntegrationsPage({ orgId, isManager }: { orgId: number |
                   header: 'Action',
                   cell: (r) =>
                     r.status !== 'COMPLETED' ? (
-                      <Button size="sm" disabled={busy} onClick={() => void workforceApi.completeSportsAssignment(orgId, r.id, 5).then(refresh)}>
+                      <Button size="sm" disabled={busy} onClick={() => void complete(workforceApi.completeSportsAssignment(orgId, r.id, 5))}>
                         Mark Complete
                       </Button>
                     ) : '—',
