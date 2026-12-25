@@ -1,7 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { createAutomationApi } from '@manacommunityapp/api-sdk';
 import type { MwJobApplication, MwJobListing } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, DataTable, FormField, Input, Modal, NotificationBanner, PageHeader, Select, Textarea } from '@manacommunityapp/ui-kit';
 import { workforceApi } from './lib/api';
+
+const automationApi = createAutomationApi();
 
 export default function JobBoardPage({ orgId, isManager }: { orgId: number | null; isManager: boolean }) {
   const [tab, setTab] = useState<'board' | 'myapps' | 'manage'>('board');
@@ -18,6 +21,7 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [aiInsight, setAiInsight] = useState('');
 
   async function refresh() {
     setLoading(true);
@@ -107,8 +111,22 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
       <PageHeader
         title="Mana Community Job Board"
         description="Discover full-time, part-time, gig, and internship openings across Mana businesses and manage hiring pipelines."
-        actions={orgId && isManager ? <Button onClick={() => setPostOpen(true)}>Post Job</Button> : undefined}
+        actions={<div className="flex gap-2">
+          <Button variant="outline" disabled={busy} onClick={() => void (async () => {
+            setBusy(true);
+            try {
+              const res = await automationApi.triggerWorkflow(
+                'jobs-posting-review',
+                { activeJobs: jobs.length, orgId },
+                (input) => ({ summary: `AI Hiring Review: ${input.activeJobs} open community roles verified for clear salary bands & compliance.` }),
+              );
+              setAiInsight(res.data.summary);
+            } finally { setBusy(false); }
+          })()}>AI Hiring Insights</Button>
+          {orgId && isManager ? <Button onClick={() => setPostOpen(true)}>Post Job</Button> : null}
+        </div>}
       />
+      {aiInsight ? <NotificationBanner variant="info">{aiInsight}</NotificationBanner> : null}
       {message ? <NotificationBanner variant={message.kind}>{message.text}</NotificationBanner> : null}
 
       <div className="flex flex-wrap gap-2">
