@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getPortalAccessRule, hasAnyRole } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAuthApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
+import { createAnalyticsHubApi, createAuthApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
 import type { HrOrganizationSummary } from '@manacommunityapp/types';
-import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Select, Spinner } from '@manacommunityapp/ui-kit';
+import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, PortalAnalyticsHubView, Select, Spinner } from '@manacommunityapp/ui-kit';
 import { api, workforceApi } from './lib/api';
 import OverviewPage from './OverviewPage';
 import DirectoryAttendancePage from './DirectoryAttendancePage';
@@ -18,6 +18,7 @@ import './index.css';
 
 const portalName = 'Mana Workforce';
 const auth = createAuthApi(api);
+const analyticsApi = createAnalyticsHubApi(api);
 const workforceRule = getPortalAccessRule('workforce');
 
 const navGroups = [
@@ -40,6 +41,7 @@ const navGroups = [
       { id: 'duty-handover', label: 'Duty Handover', href: '/duty-handover' },
       { id: 'integrations', label: 'Integrations', href: '/integrations' },
       { id: 'forecasting', label: 'Forecasting', href: '/forecasting' },
+      { id: 'analytics', label: 'Analytics Hub', href: '/analytics' },
     ],
   },
 ];
@@ -54,6 +56,7 @@ const ROUTE_TO_ID: Record<string, string> = {
   '/duty-handover': 'duty-handover',
   '/integrations': 'integrations',
   '/forecasting': 'forecasting',
+  '/analytics': 'analytics',
 };
 
 type Session =
@@ -67,14 +70,15 @@ function errorMessage(error: unknown): string {
 }
 
 function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
-  const [pathname, setPathname] = useState(() => (window.location.pathname in ROUTE_TO_ID ? window.location.pathname : '/'));
+  const isKnownRoute = (p: string) => p in ROUTE_TO_ID || p.startsWith('/analytics/');
+  const [pathname, setPathname] = useState(() => (isKnownRoute(window.location.pathname) ? window.location.pathname : '/'));
   const [organizations, setOrganizations] = useState<HrOrganizationSummary[]>([]);
   const [activeOrgId, setActiveOrgId] = useState<number | null>(null);
 
   useEffect(() => {
-    const sync = () => setPathname(window.location.pathname in ROUTE_TO_ID ? window.location.pathname : '/');
+    const sync = () => setPathname(isKnownRoute(window.location.pathname) ? window.location.pathname : '/');
     window.addEventListener('popstate', sync);
-    if (!(window.location.pathname in ROUTE_TO_ID)) window.history.replaceState(null, '', '/');
+    if (!isKnownRoute(window.location.pathname)) window.history.replaceState(null, '', '/');
     return () => window.removeEventListener('popstate', sync);
   }, []);
 
@@ -103,7 +107,7 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
     setPathname(href);
   };
 
-  const activeItemId = ROUTE_TO_ID[pathname] ?? 'overview';
+  const activeItemId = pathname === '/analytics' || pathname.startsWith('/analytics/') ? 'analytics' : (ROUTE_TO_ID[pathname] ?? 'overview');
 
   return (
     <PortalAccessProvider
@@ -164,6 +168,14 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
           <IntegrationsPage orgId={activeOrgId} isManager={isManager} />
         ) : activeItemId === 'forecasting' ? (
           <ForecastingPage orgId={activeOrgId} isManager={isManager} />
+        ) : activeItemId === 'analytics' ? (
+          <PortalAnalyticsHubView
+            client={analyticsApi}
+            pathname={pathname}
+            onNavigate={navigate}
+            title="Workforce & HR Analytics"
+            description="Organisation attendance, leaves, payroll metrics, and personal work history."
+          />
         ) : (
           <OverviewPage orgId={activeOrgId} organizations={organizations} isManager={isManager} onNavigate={navigate} />
         )}
