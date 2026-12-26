@@ -23,6 +23,8 @@ jobs:
         run: pnpm install --frozen-lockfile
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run unit tests
+        run: pnpm run test
       - name: Build portal
         run: pnpm run build
         env:

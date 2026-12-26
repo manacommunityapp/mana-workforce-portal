@@ -5,6 +5,7 @@ import { createAnalyticsHubApi, createAuthApi, ManaApiError, type StoredUser } f
 import type { HrOrganizationSummary } from '@manacommunityapp/types';
 import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, PortalAnalyticsHubView, Select, Spinner } from '@manacommunityapp/ui-kit';
 import { api, workforceApi } from './lib/api';
+import { getOrgHrAccess, isWorkforceKnownRoute, resolveWorkforceRoute } from './lib/access';
 import OverviewPage from './OverviewPage';
 import DirectoryAttendancePage from './DirectoryAttendancePage';
 import SkillPassportPage from './SkillPassportPage';
@@ -46,19 +47,6 @@ const navGroups = [
   },
 ];
 
-const ROUTE_TO_ID: Record<string, string> = {
-  '/': 'overview',
-  '/directory': 'directory',
-  '/hr-ops': 'hr-ops',
-  '/skill-passport': 'skill-passport',
-  '/workforce-pool': 'workforce-pool',
-  '/job-board': 'job-board',
-  '/duty-handover': 'duty-handover',
-  '/integrations': 'integrations',
-  '/forecasting': 'forecasting',
-  '/analytics': 'analytics',
-};
-
 type Session =
   | { status: 'loading' }
   | { status: 'signed-out' }
@@ -70,15 +58,14 @@ function errorMessage(error: unknown): string {
 }
 
 function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
-  const isKnownRoute = (p: string) => p in ROUTE_TO_ID || p.startsWith('/analytics/');
-  const [pathname, setPathname] = useState(() => (isKnownRoute(window.location.pathname) ? window.location.pathname : '/'));
+  const [pathname, setPathname] = useState(() => (isWorkforceKnownRoute(window.location.pathname) ? window.location.pathname : '/'));
   const [organizations, setOrganizations] = useState<HrOrganizationSummary[]>([]);
   const [activeOrgId, setActiveOrgId] = useState<number | null>(null);
 
   useEffect(() => {
-    const sync = () => setPathname(isKnownRoute(window.location.pathname) ? window.location.pathname : '/');
+    const sync = () => setPathname(isWorkforceKnownRoute(window.location.pathname) ? window.location.pathname : '/');
     window.addEventListener('popstate', sync);
-    if (!isKnownRoute(window.location.pathname)) window.history.replaceState(null, '', '/');
+    if (!isWorkforceKnownRoute(window.location.pathname)) window.history.replaceState(null, '', '/');
     return () => window.removeEventListener('popstate', sync);
   }, []);
 
@@ -98,15 +85,14 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
 
   // The server decides by the HR role held in each organisation, not by society roles, so the buttons follow it too.
   const myRole = organizations.find((org) => org.id === activeOrgId)?.myRole;
-  const isHr = myRole === 'HR_ADMIN' || myRole === 'HR_MANAGER';
-  const isManager = isHr || myRole === 'MANAGER';
+  const { isHr, isManager } = getOrgHrAccess(myRole);
 
   const navigate = (href: string) => {
     if (window.location.pathname !== href) window.history.pushState(null, '', href);
     setPathname(href);
   };
 
-  const activeItemId = pathname === '/analytics' || pathname.startsWith('/analytics/') ? 'analytics' : (ROUTE_TO_ID[pathname] ?? 'overview');
+  const activeItemId = resolveWorkforceRoute(pathname);
 
   return (
     <PortalAccessProvider
