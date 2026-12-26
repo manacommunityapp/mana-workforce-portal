@@ -14,7 +14,7 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
   return '-';
 }
 
-export default function WorkforceHrOpsPage({ orgId, isManager }: { orgId: number | null; isManager: boolean }) {
+export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: number | null; isManager: boolean; isHr: boolean }) {
   const effectiveOrgId = orgId ?? 1;
   const [tab, setTab] = useState<HrTab>('payroll');
   const [loading, setLoading] = useState(true);
@@ -48,15 +48,16 @@ export default function WorkforceHrOpsPage({ orgId, isManager }: { orgId: number
         ext.listHrContractorAgencies(effectiveOrgId),
         ext.listHrContractorWorkers(effectiveOrgId),
       ]);
-      if (res[0].status === 'fulfilled') setRuns(res[0].value);
-      if (res[1].status === 'fulfilled') setPayslips(res[1].value);
-      if (res[2].status === 'fulfilled') setLeaves(res[2].value);
-      if (res[3].status === 'fulfilled') setExpenses(res[3].value);
-      if (res[4].status === 'fulfilled') setTimesheets(res[4].value);
-      if (res[5].status === 'fulfilled') setAlerts(res[5].value);
-      if (res[6].status === 'fulfilled') setAnomalies(res[6].value);
-      if (res[7].status === 'fulfilled') setAgencies(res[7].value);
-      if (res[8].status === 'fulfilled') setWorkers(res[8].value);
+      // A list this person may not see is refused; clear it so the last organisation's records do not stay on screen.
+      setRuns(res[0].status === 'fulfilled' ? res[0].value : []);
+      setPayslips(res[1].status === 'fulfilled' ? res[1].value : []);
+      setLeaves(res[2].status === 'fulfilled' ? res[2].value : []);
+      setExpenses(res[3].status === 'fulfilled' ? res[3].value : []);
+      setTimesheets(res[4].status === 'fulfilled' ? res[4].value : []);
+      setAlerts(res[5].status === 'fulfilled' ? res[5].value : []);
+      setAnomalies(res[6].status === 'fulfilled' ? res[6].value : []);
+      setAgencies(res[7].status === 'fulfilled' ? res[7].value : []);
+      setWorkers(res[8].status === 'fulfilled' ? res[8].value : []);
     } finally {
       setLoading(false);
     }
@@ -114,7 +115,7 @@ export default function WorkforceHrOpsPage({ orgId, isManager }: { orgId: number
           <Card>
             <CardHeader><CardTitle>Organization Payroll Runs</CardTitle></CardHeader>
             <CardContent className="space-y-3">
-              {isManager ? (
+              {isHr ? (
                 <div className="flex gap-2">
                   <Input placeholder="YYYY-MM" value={runPeriod} onChange={(e) => setRunPeriod(e.target.value)} />
                   <Button disabled={busy} onClick={() => void runAction('Payroll run created.', () => ext.createHrPayrollRun(effectiveOrgId, { payPeriod: runPeriod }))}>New Run</Button>
@@ -128,7 +129,7 @@ export default function WorkforceHrOpsPage({ orgId, isManager }: { orgId: number
                       <strong>{textOf(run, 'payPeriod', 'name')}</strong>
                       <Badge>{textOf(run, 'status')}</Badge>
                     </div>
-                    {isManager ? (
+                    {isHr ? (
                       <div className="flex flex-wrap gap-2">
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Payroll processed.', () => ext.processHrPayrollRun(effectiveOrgId, id))}>Process</Button>
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Payroll approved.', () => ext.approveHrPayrollRun(effectiveOrgId, id))}>Approve</Button>

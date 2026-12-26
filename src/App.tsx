@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { getPortalAccessRule, hasAnyRole } from '@manacommunityapp/auth-sdk';
+import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAnalyticsHubApi, createAuthApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
 import type { HrOrganizationSummary } from '@manacommunityapp/types';
@@ -88,7 +88,7 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
       .then((orgs) => {
         if (!active) return;
         setOrganizations(orgs);
-        if (orgs.length > 0) setActiveOrgId((prev) => (prev && orgs.some((o) => o.id === prev) ? prev : orgs[0].id));
+        if (orgs.length > 0) setActiveOrgId((prev) => (prev && orgs.some((o) => o.id === prev) ? prev : (orgs.find((o) => o.myRole) ?? orgs[0]).id));
       })
       .catch(() => {
         if (active) setOrganizations([]);
@@ -96,11 +96,10 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
     return () => { active = false; };
   }, []);
 
-  const isManager = hasAnyRole(user.role, user.roles, [
-    'SUPER_ADMIN', 'ADMIN', 'COMMUNITY_ADMIN', 'SOCIETY_ADMIN',
-    'ESTATE_MANAGER', 'FACILITY_MANAGER', 'FACILITY_ADMIN',
-    'HR_ADMIN', 'HR_MANAGER', 'HR_LINE_MANAGER', 'VENDOR', 'VENDOR_ADMIN',
-  ]);
+  // The server decides by the HR role held in each organisation, not by society roles, so the buttons follow it too.
+  const myRole = organizations.find((org) => org.id === activeOrgId)?.myRole;
+  const isHr = myRole === 'HR_ADMIN' || myRole === 'HR_MANAGER';
+  const isManager = isHr || myRole === 'MANAGER';
 
   const navigate = (href: string) => {
     if (window.location.pathname !== href) window.history.pushState(null, '', href);
@@ -147,7 +146,7 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
                 ))}
               </Select>
             ) : null}
-            <Badge variant="success">{isManager ? 'HR / Manager' : 'Employee'}</Badge>
+            <Badge variant={myRole ? 'success' : 'default'}>{isManager ? 'HR / Manager' : myRole ? 'Employee' : 'No HR role here'}</Badge>
             <Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button>
           </div>
         }
@@ -155,7 +154,7 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
         {activeItemId === 'directory' ? (
           <DirectoryAttendancePage orgId={activeOrgId} isManager={isManager} />
         ) : activeItemId === 'hr-ops' ? (
-          <WorkforceHrOpsPage orgId={activeOrgId} isManager={isManager} />
+          <WorkforceHrOpsPage orgId={activeOrgId} isManager={isManager} isHr={isHr} />
         ) : activeItemId === 'skill-passport' ? (
           <SkillPassportPage />
         ) : activeItemId === 'workforce-pool' ? (
