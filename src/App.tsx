@@ -3,7 +3,7 @@ import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
 import type { HrOrganizationSummary } from '@manacommunityapp/types';
-import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, PortalAnalyticsHubView, Select, Spinner } from '@manacommunityapp/ui-kit';
+import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, PortalAnalyticsHubView, Select, Spinner, UserProfileMenu } from '@manacommunityapp/ui-kit';
 import { api, workforceApi } from './lib/api';
 import { getOrgHrAccess, isWorkforceKnownRoute, resolveWorkforceRoute } from './lib/access';
 import OverviewPage from './OverviewPage';
@@ -114,8 +114,9 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
       )}
     >
       <AppShell
-        brand={<span className="font-bold text-emerald-700">Mana</span>}
+        brand={<span className="font-bold tracking-tight text-white">Mana</span>}
         portalName={portalName}
+        sidebarVariant="brand"
         activeItemId={activeItemId}
         navGroups={navGroups}
         onNavigate={(item) => { if (item.href) navigate(item.href); }}
@@ -135,8 +136,17 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
               </Select>
             ) : null}
             <Badge variant={myRole ? 'success' : 'default'}>{isManager ? 'HR / Manager' : myRole ? 'Employee' : 'No HR role here'}</Badge>
-            <Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button>
           </div>
+        }
+        userMenu={
+          <UserProfileMenu
+            name={user.fullName || user.email || String(user.userId)}
+            email={user.email}
+            roleLabel={isManager ? 'HR / Manager' : myRole ? 'Employee' : (user.role || 'Workforce')}
+            contextLabel={organizations.find((org) => org.id === activeOrgId)?.organizationName || 'Workforce workspace'}
+            onLogout={onLogout}
+            busy={busy}
+          />
         }
       >
         {activeItemId === 'directory' ? (
