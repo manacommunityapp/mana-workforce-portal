@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAnalyticsHubApi, createAuthApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
+import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
 import type { HrOrganizationSummary } from '@manacommunityapp/types';
-import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, PortalAnalyticsHubView, Select, Spinner } from '@manacommunityapp/ui-kit';
+import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, PortalAnalyticsHubView, Select, Spinner } from '@manacommunityapp/ui-kit';
 import { api, workforceApi } from './lib/api';
 import { getOrgHrAccess, isWorkforceKnownRoute, resolveWorkforceRoute } from './lib/access';
 import OverviewPage from './OverviewPage';
@@ -19,6 +19,7 @@ import './index.css';
 
 const portalName = 'Mana Workforce';
 const auth = createAuthApi(api);
+const myAccess = createMyAccessApi(api);
 const analyticsApi = createAnalyticsHubApi(api);
 const workforceRule = getPortalAccessRule('workforce');
 
@@ -105,6 +106,7 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
           <Card>
             <CardContent className="space-y-4 p-6">
               <PageHeader title="Workforce portal unavailable" description={decision.message} />
+              {decision.reason === 'role_or_permission_required' ? <MyAccessView client={myAccess} /> : null}
               <Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button>
             </CardContent>
           </Card>

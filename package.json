@@ -11,11 +11,11 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@manacommunityapp/api-sdk": "^0.1.14",
+    "@manacommunityapp/api-sdk": "^0.1.17",
     "@manacommunityapp/auth-sdk": "^0.1.5",
     "@manacommunityapp/config": "^0.1.2",
     "@manacommunityapp/types": "^0.1.8",
-    "@manacommunityapp/ui-kit": "^0.1.6",
+    "@manacommunityapp/ui-kit": "^0.1.9",
     "react": "^19.2.5",
     "react-dom": "^19.2.5"
   },
