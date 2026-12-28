@@ -6,6 +6,9 @@ describe('workforce routing', () => {
   it('recognizes configured routes and analytics subpaths only', () => {
     assert.equal(isWorkforceKnownRoute('/directory'), true);
     assert.equal(isWorkforceKnownRoute('/hr-ops'), true);
+    for (const route of ['/assets', '/helpdesk', '/learning', '/performance', '/recruitment', '/reports', '/org-chart']) {
+      assert.equal(isWorkforceKnownRoute(route), true);
+    }
     assert.equal(isWorkforceKnownRoute('/analytics/payroll'), true);
     assert.equal(isWorkforceKnownRoute('/missing'), false);
     assert.equal(isWorkforceKnownRoute('/constructor'), false);
@@ -13,6 +16,8 @@ describe('workforce routing', () => {
 
   it('falls back to overview for unknown routes', () => {
     assert.equal(resolveWorkforceRoute('/forecasting'), 'forecasting');
+    assert.equal(resolveWorkforceRoute('/learning'), 'learning');
+    assert.equal(resolveWorkforceRoute('/org-chart'), 'org-chart');
     assert.equal(resolveWorkforceRoute('/analytics/attendance'), 'analytics');
     assert.equal(resolveWorkforceRoute('/unknown'), 'overview');
   });

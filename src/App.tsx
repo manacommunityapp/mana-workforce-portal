@@ -15,7 +15,10 @@ import DutyHandoverPage from './DutyHandoverPage';
 import IntegrationsPage from './IntegrationsPage';
 import ForecastingPage from './ForecastingPage';
 import WorkforceHrOpsPage from './WorkforceHrOpsPage';
+import WorkforceTalentOpsPage, { type TalentOpsTab } from './WorkforceTalentOpsPage';
 import './index.css';
+
+const TALENT_OPS_TABS = new Set<TalentOpsTab>(['assets', 'helpdesk', 'learning', 'performance', 'recruitment', 'reports', 'org-chart']);
 
 const portalName = 'Mana Workforce';
 const auth = createAuthApi(api);
@@ -31,6 +34,19 @@ const navGroups = [
       { id: 'overview', label: 'Overview', href: '/' },
       { id: 'directory', label: 'Directory & Attendance', href: '/directory' },
       { id: 'hr-ops', label: 'Payroll, Leaves & Compliance', href: '/hr-ops' },
+    ],
+  },
+  {
+    id: 'talent-workplace',
+    title: 'Talent & Workplace',
+    items: [
+      { id: 'assets', label: 'Assets', href: '/assets' },
+      { id: 'helpdesk', label: 'Helpdesk & Notices', href: '/helpdesk' },
+      { id: 'learning', label: 'Learning', href: '/learning' },
+      { id: 'performance', label: 'Performance', href: '/performance' },
+      { id: 'recruitment', label: 'Recruitment', href: '/recruitment' },
+      { id: 'reports', label: 'Reports', href: '/reports' },
+      { id: 'org-chart', label: 'Org Chart', href: '/org-chart' },
     ],
   },
   {
@@ -153,6 +169,8 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
           <DirectoryAttendancePage orgId={activeOrgId} isManager={isManager} />
         ) : activeItemId === 'hr-ops' ? (
           <WorkforceHrOpsPage orgId={activeOrgId} isManager={isManager} isHr={isHr} />
+        ) : TALENT_OPS_TABS.has(activeItemId as TalentOpsTab) ? (
+          <WorkforceTalentOpsPage orgId={activeOrgId} isManager={isManager} isHr={isHr} initialTab={activeItemId as TalentOpsTab} />
         ) : activeItemId === 'skill-passport' ? (
           <SkillPassportPage />
         ) : activeItemId === 'workforce-pool' ? (
