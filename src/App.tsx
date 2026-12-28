@@ -1,10 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
 import type { HrOrganizationSummary } from '@manacommunityapp/types';
 import { AppShell, AuthPanel, Badge, Button, Card, CardContent, MyAccessView, NotificationBanner, PageHeader, PortalAnalyticsHubView, Select, Spinner, UserProfileMenu } from '@manacommunityapp/ui-kit';
-import { api, workforceApi } from './lib/api';
+import { api, onUnauthorized, workforceApi } from './lib/api';
 import { getOrgHrAccess, isWorkforceKnownRoute, resolveWorkforceRoute } from './lib/access';
 import OverviewPage from './OverviewPage';
 import DirectoryAttendancePage from './DirectoryAttendancePage';
@@ -201,10 +201,25 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
 
 export default function App() {
   const [session, setSession] = useState<Session>({ status: 'loading' });
+  const [sessionNotice, setSessionNotice] = useState('');
+  const sessionStatusRef = useRef<Session['status']>('loading');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    sessionStatusRef.current = session.status;
+  }, [session.status]);
+
+  useEffect(() => {
+    return onUnauthorized(() => {
+      if (sessionStatusRef.current !== 'ready') return;
+      sessionStatusRef.current = 'signed-out';
+      setSessionNotice('Your session expired. Please sign in again.');
+      setSession({ status: 'signed-out' });
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -240,6 +255,7 @@ export default function App() {
     } catch {
       /* ignore expired session */
     }
+    setSessionNotice('');
     setSession({ status: 'signed-out' });
     setBusy(false);
   }
@@ -259,7 +275,11 @@ export default function App() {
         description="Use your Mana account to access HR administration, self-service, and Workforce 360."
         auth={auth}
         signUpNote="New accounts start as standard Mana members. After signing in, submit an access request or ask your HR administrator for workforce access."
-        onAuthenticated={async () => { setSession({ status: 'ready', user: await auth.getMe() }); }}
+        notice={sessionNotice || undefined}
+        onAuthenticated={async () => {
+          setSessionNotice('');
+          setSession({ status: 'ready', user: await auth.getMe() });
+        }}
       />
     );
   }
