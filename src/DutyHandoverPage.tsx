@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { MwDutyHandover, MwOperationalAssignment } from '@manacommunityapp/types';
 import { Badge, Button, DataTable, EmptyState, FormField, Input, Modal, NotificationBanner, PageHeader, Select, Textarea } from '@manacommunityapp/ui-kit';
 import { workforceApi } from './lib/api';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
+import { NO_PROBLEMS, trackLoads } from './lib/loadProblems';
 
 export default function DutyHandoverPage({ orgId, isManager }: { orgId: number | null; isManager: boolean }) {
   const [tab, setTab] = useState<'handovers' | 'assignments'>('handovers');
@@ -12,6 +14,7 @@ export default function DutyHandoverPage({ orgId, isManager }: { orgId: number |
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ handoverFromEmployeeId: '', handoverToEmployeeId: '', location: '', notes: '', pendingTasks: '', incidentFlag: false, incidentDesc: '' });
   const [loading, setLoading] = useState(false);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
@@ -19,12 +22,14 @@ export default function DutyHandoverPage({ orgId, isManager }: { orgId: number |
     if (!orgId) return;
     setLoading(true);
     try {
+      const loads = trackLoads();
       const [hRes, aRes] = await Promise.all([
-        workforceApi.getHandovers(orgId, date || undefined).catch(() => []),
-        workforceApi.getOperationalAssignments(orgId, undefined, statusFilter || undefined).catch(() => []),
+        loads.load('handovers', workforceApi.getHandovers(orgId, date || undefined), []),
+        loads.load('assignments', workforceApi.getOperationalAssignments(orgId, undefined, statusFilter || undefined), []),
       ]);
       setHandovers(hRes);
       setAssignments(aRes);
+      setProblems(loads.problems());
     } finally {
       setLoading(false);
     }
@@ -77,6 +82,19 @@ export default function DutyHandoverPage({ orgId, isManager }: { orgId: number |
 
   if (!orgId) return <EmptyState title="Select an organisation" description="Choose an organisation to view duty handovers and operational assignments." />;
 
+  async function runAction(request: () => Promise<unknown>) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await request();
+      await refresh();
+    } catch (cause) {
+      setMessage({ kind: 'error', text: cause instanceof Error ? cause.message : 'Could not complete that action.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -85,6 +103,7 @@ export default function DutyHandoverPage({ orgId, isManager }: { orgId: number |
         actions={isManager ? <Button onClick={() => setCreateOpen(true)}>New Handover</Button> : undefined}
       />
       {message ? <NotificationBanner variant={message.kind}>{message.text}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void refresh()} />}
 
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={tab === 'handovers' ? 'primary' : 'outline'} onClick={() => setTab('handovers')}>Handovers</Button>
@@ -145,9 +164,9 @@ export default function DutyHandoverPage({ orgId, isManager }: { orgId: number |
                 header: 'Action',
                 cell: (r) =>
                   r.status === 'ASSIGNED' ? (
-                    <Button size="sm" disabled={busy} onClick={() => void workforceApi.startOperationalAssignment(orgId, r.id).then(refresh)}>Start</Button>
+                    <Button size="sm" disabled={busy} onClick={() => void runAction(() => workforceApi.startOperationalAssignment(orgId, r.id))}>Start</Button>
                   ) : r.status === 'IN_PROGRESS' ? (
-                    <Button size="sm" disabled={busy} onClick={() => void workforceApi.completeOperationalAssignment(orgId, r.id, 5).then(refresh)}>Complete</Button>
+                    <Button size="sm" disabled={busy} onClick={() => void runAction(() => workforceApi.completeOperationalAssignment(orgId, r.id, 5))}>Complete</Button>
                   ) : '—',
               },
             ]}

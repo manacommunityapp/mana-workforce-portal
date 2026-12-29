@@ -3,6 +3,8 @@ import { createAutomationApi } from '@manacommunityapp/api-sdk';
 import type { MwJobApplication, MwJobListing } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, DataTable, FormField, Input, Modal, NotificationBanner, PageHeader, Select, Textarea } from '@manacommunityapp/ui-kit';
 import { workforceApi } from './lib/api';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
+import { NO_PROBLEMS, trackLoads } from './lib/loadProblems';
 
 const automationApi = createAutomationApi();
 
@@ -19,6 +21,7 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
   const [postOpen, setPostOpen] = useState(false);
   const [form, setForm] = useState({ title: '', employmentType: 'FULL_TIME', location: '', salaryMin: '', salaryMax: '', requiredSkills: '', description: '' });
   const [loading, setLoading] = useState(true);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [aiInsight, setAiInsight] = useState('');
@@ -26,14 +29,16 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
   async function refresh() {
     setLoading(true);
     try {
+      const loads = trackLoads();
       const [boardRes, appsRes, orgRes] = await Promise.all([
-        workforceApi.getCommunityJobs(search.trim() || undefined).catch(() => []),
-        workforceApi.getMyJobApplications().catch(() => []),
-        orgId ? workforceApi.getOrgJobListings(orgId).catch(() => []) : Promise.resolve([]),
+        loads.load('open jobs', workforceApi.getCommunityJobs(search.trim() || undefined), []),
+        loads.load('your applications', workforceApi.getMyJobApplications(), []),
+        orgId ? loads.load('your organisation’s jobs', workforceApi.getOrgJobListings(orgId), []) : Promise.resolve([]),
       ]);
       setJobs(boardRes);
       setMyApps(appsRes);
       setOrgJobs(orgRes);
+      setProblems(loads.problems());
     } finally {
       setLoading(false);
     }
@@ -89,7 +94,7 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
   async function viewApplicants(job: MwJobListing) {
     if (!orgId) return;
     setSelectedJob(job);
-    const list = await workforceApi.getJobApplications(orgId, job.id).catch(() => []);
+    const list = await workforceApi.getJobApplications(orgId, job.id).catch((cause: unknown) => { setMessage({ kind: 'error', text: cause instanceof Error ? cause.message : 'Could not load the applicants.' }); return []; });
     setApplicants(list);
   }
 
@@ -99,12 +104,27 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
     try {
       await workforceApi.respondToJobApplication(orgId, selectedJob.id, appId, status);
       await viewApplicants(selectedJob);
+    } catch (cause) {
+      setMessage({ kind: 'error', text: cause instanceof Error ? cause.message : 'Could not update the application.' });
     } finally {
       setBusy(false);
     }
   }
 
   const appliedJobIds = new Set(myApps.map((a) => a.jobId));
+
+  async function runAction(request: () => Promise<unknown>) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await request();
+      await refresh();
+    } catch (cause) {
+      setMessage({ kind: 'error', text: cause instanceof Error ? cause.message : 'Could not complete that action.' });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -115,12 +135,11 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
           <Button variant="outline" disabled={busy} onClick={() => void (async () => {
             setBusy(true);
             try {
-              const res = await automationApi.triggerWorkflow(
+              const res = await automationApi.triggerWorkflow<object, { summary: string }>(
                 'jobs-posting-review',
                 { activeJobs: jobs.length, orgId },
-                (input) => ({ summary: `AI Hiring Review: ${input.activeJobs} open community roles verified for clear salary bands & compliance.` }),
               );
-              setAiInsight(res.data.summary);
+              setAiInsight(res.status === 'success' ? res.data.summary : 'The AI hiring review is not available right now, so nothing was checked.');
             } finally { setBusy(false); }
           })()}>AI Hiring Insights</Button>
           {orgId && isManager ? <Button onClick={() => setPostOpen(true)}>Post Job</Button> : null}
@@ -128,6 +147,7 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
       />
       {aiInsight ? <NotificationBanner variant="info">{aiInsight}</NotificationBanner> : null}
       {message ? <NotificationBanner variant={message.kind}>{message.text}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void refresh()} />}
 
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={tab === 'board' ? 'primary' : 'outline'} onClick={() => setTab('board')}>Community Board</Button>
@@ -195,10 +215,10 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" onClick={() => void viewApplicants(r)}>Pipeline</Button>
                   {isManager && r.status === 'ACTIVE' ? (
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void workforceApi.pauseJobListing(orgId!, r.id).then(refresh)}>Pause</Button>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction(() => workforceApi.pauseJobListing(orgId!, r.id))}>Pause</Button>
                   ) : null}
                   {isManager && r.status !== 'CLOSED' ? (
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void workforceApi.closeJobListing(orgId!, r.id).then(refresh)}>Close</Button>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction(() => workforceApi.closeJobListing(orgId!, r.id))}>Close</Button>
                   ) : null}
                 </div>
               ),

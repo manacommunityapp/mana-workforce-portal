@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { localMonth } from './lib/dates';
 
 const ext = createPortalModulesApi(api);
 type HrTab = 'payroll' | 'approvals' | 'compliance-timeguard' | 'contractors';
@@ -30,7 +31,7 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
   const [agencies, setAgencies] = useState<PortalRecord[]>([]);
   const [workers, setWorkers] = useState<PortalRecord[]>([]);
 
-  const [runPeriod, setRunPeriod] = useState(new Date().toISOString().slice(0, 7));
+  const [runPeriod, setRunPeriod] = useState(() => localMonth());
   const [agencyName, setAgencyName] = useState('');
 
   const loadAll = useCallback(async () => {
