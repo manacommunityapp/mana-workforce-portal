@@ -123,6 +123,19 @@ export default function SkillPassportPage() {
 
   if (loading) return <Spinner label="Loading Skill Passport" />;
 
+  async function runAction(request: () => Promise<unknown>) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await request();
+      await loadPassport();
+    } catch (cause) {
+      setMessage({ kind: 'error', text: cause instanceof Error ? cause.message : 'Could not complete that action.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader title="Skill Passport" description="Maintain verified skills, certifications, and employment history across the Mana Workforce Network." />
@@ -182,7 +195,7 @@ export default function SkillPassportPage() {
                     <span className="text-sm font-medium">{skill.skillName}</span>
                     {skill.isVerified ? <Badge variant="success">Verified</Badge> : null}
                   </div>
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void workforceApi.removeSkill(skill.id).then(loadPassport)}>Remove</Button>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction(() => workforceApi.removeSkill(skill.id))}>Remove</Button>
                 </div>
               ))}
             </div>
@@ -210,7 +223,7 @@ export default function SkillPassportPage() {
                       </div>
                       <div className="text-xs text-[var(--muted-foreground)]">{cert.issuingBody ?? 'Issuer N/A'}</div>
                     </div>
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void workforceApi.removeCertification(cert.id).then(loadPassport)}>Remove</Button>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction(() => workforceApi.removeCertification(cert.id))}>Remove</Button>
                   </div>
                 );
               })}
@@ -239,7 +252,7 @@ export default function SkillPassportPage() {
                   </div>
                   <div className="text-xs text-[var(--muted-foreground)]">{wh.startDate ?? '—'} → {wh.isCurrent ? 'Present' : (wh.endDate ?? '—')}</div>
                 </div>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => void workforceApi.removeWorkHistory(wh.id).then(loadPassport)}>Remove</Button>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction(() => workforceApi.removeWorkHistory(wh.id))}>Remove</Button>
               </div>
             ))}
           </div>

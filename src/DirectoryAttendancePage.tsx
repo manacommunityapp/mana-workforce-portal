@@ -2,6 +2,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { HrAttendanceRecord, HrEmployeeSummary, HrLeaveRequest, HrLeaveType } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, DataTable, EmptyState, FormField, Input, Modal, NotificationBanner, PageHeader, Select, Textarea } from '@manacommunityapp/ui-kit';
 import { workforceApi } from './lib/api';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
+import { NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { localDate } from './lib/dates';
 
 type Tab = 'directory' | 'attendance' | 'leaves';
 
@@ -14,6 +17,7 @@ export default function DirectoryAttendancePage({ orgId, isManager }: { orgId: n
   const [pendingLeaves, setPendingLeaves] = useState<HrLeaveRequest[]>([]);
   const [leaveTypes, setLeaveTypes] = useState<HrLeaveType[]>([]);
   const [loading, setLoading] = useState(false);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [applyOpen, setApplyOpen] = useState(false);
@@ -23,21 +27,23 @@ export default function DirectoryAttendancePage({ orgId, isManager }: { orgId: n
     setLoading(true);
     setError('');
     try {
+      const loads = trackLoads();
       const now = new Date();
       const from = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-      const to = now.toISOString().slice(0, 10);
+      const to = localDate(now);
       const [empRes, attRes, myLeaveRes, typesRes, pendingRes] = await Promise.all([
-        workforceApi.getEmployees(targetOrgId, { search: search.trim() || undefined }).catch(() => ({ content: [], totalElements: 0, totalPages: 0 })),
-        workforceApi.getMyAttendance(targetOrgId, from, to).catch(() => []),
-        workforceApi.getMyLeaveRequests(targetOrgId).catch(() => ({ content: [], totalElements: 0, totalPages: 0 })),
-        workforceApi.getLeaveTypes(targetOrgId).catch(() => []),
-        isManager ? workforceApi.getPendingLeaveRequests(targetOrgId).catch(() => ({ content: [], totalElements: 0, totalPages: 0 })) : Promise.resolve({ content: [] }),
+        loads.load('employees', workforceApi.getEmployees(targetOrgId, { search: search.trim() || undefined }), ({ content: [], totalElements: 0, totalPages: 0 })),
+        loads.load('your attendance', workforceApi.getMyAttendance(targetOrgId, from, to), []),
+        loads.load('your leave requests', workforceApi.getMyLeaveRequests(targetOrgId), ({ content: [], totalElements: 0, totalPages: 0 })),
+        loads.load('leave types', workforceApi.getLeaveTypes(targetOrgId), []),
+        isManager ? loads.load('pending leave requests', workforceApi.getPendingLeaveRequests(targetOrgId), ({ content: [], totalElements: 0, totalPages: 0 })) : Promise.resolve({ content: [] }),
       ]);
       setEmployees(empRes.content);
       setAttendance(attRes);
       setMyLeaves(myLeaveRes.content);
       setLeaveTypes(typesRes);
       setPendingLeaves(pendingRes.content);
+      setProblems(loads.problems());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Failed to load HR directory data.');
     } finally {
@@ -97,6 +103,7 @@ export default function DirectoryAttendancePage({ orgId, isManager }: { orgId: n
       />
 
       {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadData(orgId)} />}
 
       <div className="flex flex-wrap gap-2">
         {([

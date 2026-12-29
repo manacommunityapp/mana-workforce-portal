@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { MwPoolApplication, MwPoolListing } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, DataTable, FormField, Input, Modal, NotificationBanner, PageHeader, Select, Textarea } from '@manacommunityapp/ui-kit';
 import { workforceApi } from './lib/api';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
+import { NO_PROBLEMS, trackLoads } from './lib/loadProblems';
 
 export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number | null; isManager: boolean }) {
   const [tab, setTab] = useState<'browse' | 'org' | 'post'>('browse');
@@ -11,6 +13,7 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
   const [selectedListing, setSelectedListing] = useState<MwPoolListing | null>(null);
   const [applicants, setApplicants] = useState<MwPoolApplication[]>([]);
   const [loading, setLoading] = useState(true);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [form, setForm] = useState({
@@ -20,14 +23,16 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
   async function refresh() {
     setLoading(true);
     try {
+      const loads = trackLoads();
       const [browseRes, myAppsRes, orgRes] = await Promise.all([
-        workforceApi.browseOpenPoolListings(orgId ?? undefined).catch(() => []),
-        workforceApi.getMyPoolApplications().catch(() => []),
-        orgId ? workforceApi.getPoolListings(orgId).catch(() => []) : Promise.resolve([]),
+        loads.load('open shifts', workforceApi.browseOpenPoolListings(orgId ?? undefined), []),
+        loads.load('your applications', workforceApi.getMyPoolApplications(), []),
+        orgId ? loads.load('your organisation’s shifts', workforceApi.getPoolListings(orgId), []) : Promise.resolve([]),
       ]);
       setOpenShifts(browseRes);
       setMyApps(myAppsRes);
       setOrgListings(orgRes);
+      setProblems(loads.problems());
     } finally {
       setLoading(false);
     }
@@ -40,7 +45,7 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
   async function openApplicants(listing: MwPoolListing) {
     if (!orgId) return;
     setSelectedListing(listing);
-    const apps = await workforceApi.getPoolListingApplications(orgId, listing.id).catch(() => []);
+    const apps = await workforceApi.getPoolListingApplications(orgId, listing.id).catch((cause: unknown) => { setMessage({ kind: 'error', text: cause instanceof Error ? cause.message : 'Could not load the applicants.' }); return []; });
     setApplicants(apps);
   }
 
@@ -104,10 +109,24 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
 
   const appliedIds = new Set(myApps.map((a) => a.listingId));
 
+  async function runAction(request: () => Promise<unknown>) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await request();
+      await refresh();
+    } catch (cause) {
+      setMessage({ kind: 'error', text: cause instanceof Error ? cause.message : 'Could not complete that action.' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader title="Workforce Pool" description="Cross-community shift marketplace, temporary staffing, and worker consent contracts." />
       {message ? <NotificationBanner variant={message.kind}>{message.text}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void refresh()} />}
 
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={tab === 'browse' ? 'primary' : 'outline'} onClick={() => setTab('browse')}>Browse Open Shifts</Button>
@@ -135,7 +154,7 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
                   appliedIds.has(r.id) ? (
                     <Badge variant="success">Applied</Badge>
                   ) : (
-                    <Button size="sm" disabled={busy} onClick={() => void workforceApi.applyToPoolListing(r.id).then(refresh)}>Apply</Button>
+                    <Button size="sm" disabled={busy} onClick={() => void runAction(() => workforceApi.applyToPoolListing(r.id))}>Apply</Button>
                   ),
               },
             ]}
@@ -183,7 +202,7 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
                 <div className="flex gap-2">
                   <Button size="sm" variant="outline" onClick={() => void openApplicants(r)}>Applicants</Button>
                   {isManager && r.status !== 'CLOSED' ? (
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void workforceApi.closePoolListing(orgId!, r.id).then(refresh)}>Close</Button>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction(() => workforceApi.closePoolListing(orgId!, r.id))}>Close</Button>
                   ) : null}
                 </div>
               ),

@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import type { HrAttendanceRecord, HrDashboardData, HrLeaveBalance, HrOrganizationSummary } from '@manacommunityapp/types';
 import { Button, Card, CardContent, EmptyState, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { workforceApi } from './lib/api';
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
+import { NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { localDate } from './lib/dates';
 
 export default function OverviewPage({
   orgId,
@@ -22,21 +21,24 @@ export default function OverviewPage({
   const [balances, setBalances] = useState<HrLeaveBalance[]>([]);
   const [todayRecord, setTodayRecord] = useState<HrAttendanceRecord | null>(null);
   const [loading, setLoading] = useState(false);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   async function loadOverview(targetOrgId: number) {
     setLoading(true);
     try {
-      const today = todayIso();
+      const loads = trackLoads();
+      const today = localDate();
       const [balRes, attRes, dashRes] = await Promise.all([
-        workforceApi.getLeaveBalance(targetOrgId).catch(() => []),
-        workforceApi.getMyAttendance(targetOrgId, today, today).catch(() => []),
-        isManager ? workforceApi.getDashboard(targetOrgId).catch(() => null) : Promise.resolve(null),
+        loads.load('leave balances', workforceApi.getLeaveBalance(targetOrgId), []),
+        loads.load('your attendance', workforceApi.getMyAttendance(targetOrgId, today, today), []),
+        isManager ? loads.load('the dashboard figures', workforceApi.getDashboard(targetOrgId), null) : Promise.resolve(null),
       ]);
       setBalances(balRes);
       setTodayRecord(attRes[0] ?? null);
       setDashboard(dashRes);
+      setProblems(loads.problems());
     } finally {
       setLoading(false);
     }
@@ -73,6 +75,7 @@ export default function OverviewPage({
     );
   }
 
+  const attendanceUnknown = problems.failed.has('your attendance');
   const isCheckedIn = Boolean(todayRecord?.firstCheckIn) && !todayRecord?.lastCheckOut;
 
   return (
@@ -82,13 +85,14 @@ export default function OverviewPage({
         description="Unified HR administration, self-service attendance, and Mana Workforce 360 operations."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void handlePunch('in')} disabled={busy || isCheckedIn}>Check In</Button>
-            <Button variant="outline" onClick={() => void handlePunch('out')} disabled={busy || !isCheckedIn}>Check Out</Button>
+            <Button onClick={() => void handlePunch('in')} disabled={busy || loading || attendanceUnknown || isCheckedIn}>Check In</Button>
+            <Button variant="outline" onClick={() => void handlePunch('out')} disabled={busy || loading || attendanceUnknown || !isCheckedIn}>Check Out</Button>
           </div>
         }
       />
 
       {message ? <NotificationBanner variant={message.kind}>{message.text}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void loadOverview(orgId)} />}
 
       {loading ? <Spinner label="Loading workforce metrics" /> : null}
 
@@ -108,7 +112,7 @@ export default function OverviewPage({
             <p className="text-sm text-[var(--muted-foreground)]">
               {todayRecord
                 ? `Status: ${todayRecord.attendanceStatus} · First check-in: ${todayRecord.firstCheckIn ? new Date(todayRecord.firstCheckIn).toLocaleTimeString() : '—'} · Last check-out: ${todayRecord.lastCheckOut ? new Date(todayRecord.lastCheckOut).toLocaleTimeString() : '—'}`
-                : 'No attendance punch recorded today.'}
+                : attendanceUnknown ? 'Today’s attendance could not be loaded.' : 'No attendance punch recorded today.'}
             </p>
             <div className="flex gap-2">
               <Button size="sm" variant="outline" onClick={() => onNavigate('/directory')}>Attendance & Leaves</Button>
@@ -121,7 +125,7 @@ export default function OverviewPage({
           <CardContent className="space-y-3 p-5">
             <h2 className="text-base font-semibold">Leave Balances</h2>
             {balances.length === 0 ? (
-              <p className="text-sm text-[var(--muted-foreground)]">No leave policies assigned yet.</p>
+              <p className="text-sm text-[var(--muted-foreground)]">{problems.failed.has('leave balances') ? 'Leave balances could not be loaded.' : 'No leave policies assigned yet.'}</p>
             ) : (
               <div className="grid gap-2 sm:grid-cols-3">
                 {balances.map((b) => (

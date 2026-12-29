@@ -53,10 +53,6 @@ function fullNameOf(emp: AnyRec): string {
   return combined || textOf(emp, 'fullName', 'name', 'employeeCode');
 }
 
-function resolveApiBase(): string {
-  return (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
-}
-
 export default function WorkforceTalentOpsPage({
   orgId,
   isManager,
@@ -231,11 +227,8 @@ export default function WorkforceTalentOpsPage({
     setBusy(true);
     setNotice(null);
     try {
-      const response = await fetch(`${resolveApiBase()}/v1/hr/reports/organizations/${orgId}/export?reportType=${encodeURIComponent(type)}`, {
-        credentials: 'include',
-      });
-      if (!response.ok) throw new Error(`Export failed (HTTP ${response.status}).`);
-      const blob = await response.blob();
+      const csv = await api.get<string>(`/v1/hr/reports/organizations/${orgId}/export`, { params: { reportType: type }, raw: true, timeoutMs: 60_000 });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
