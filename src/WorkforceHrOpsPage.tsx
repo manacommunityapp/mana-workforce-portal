@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, DataTable, EmptyState, FormField, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import { localMonth } from './lib/dates';
+import { AlertTriangleIcon, BuildingIcon, PaymentsIcon, PendingActionsIcon, PlusIcon, ShieldCheckIcon } from './components/Icons';
+import { StatusBadge } from './components/StatusBadge';
+import { UnderlineTabs } from './components/UnderlineTabs';
 
 const ext = createPortalModulesApi(api);
 type HrTab = 'payroll' | 'approvals' | 'compliance-timeguard' | 'contractors';
@@ -12,7 +15,7 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
     const v = row[key];
     if (v !== undefined && v !== null && String(v).trim() !== '') return String(v);
   }
-  return '-';
+  return '—';
 }
 
 export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: number | null; isManager: boolean; isHr: boolean }) {
@@ -101,208 +104,325 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
           title="HR Payroll, Approvals, Compliance & Contractors"
           description="Execute monthly payroll cycles & payslips, approve leave/expense/timesheet queues, audit TimeGuard & PF/ESI alerts, and manage contractor agencies."
         />
-        <Card>
-          <CardContent className="p-6">
-            <EmptyState
-              title="No active HRM organisation"
-              description="Ask an HR administrator to link your account to an HRM organisation to manage payroll, approvals, compliance, and contractors."
-            />
-          </CardContent>
-        </Card>
+        <EmptyState
+          title="No active HRM organisation"
+          description="Ask an HR administrator to link your account to an HRM organisation to manage payroll, approvals, compliance, and contractors."
+        />
         <Card>
           <CardHeader><CardTitle>My Payslips</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {loading ? <div className="grid min-h-24 place-items-center"><Spinner label="Loading payslips" /></div> : payslips.length === 0 ? <EmptyState title="No payslips available" description="Published monthly salary slips appear here." /> : payslips.map((ps, idx) => (
-              <div key={String(ps.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                <span>{textOf(ps, 'payPeriod', 'month')}</span>
-                <Badge variant="success">INR {textOf(ps, 'netPay', 'netSalary')}</Badge>
-              </div>
-            ))}
+          <CardContent>
+            {loading ? (
+              <div className="grid min-h-24 place-items-center"><Spinner label="Loading payslips" /></div>
+            ) : (
+              <DataTable
+                rows={payslips}
+                getRowId={(r, i) => String(r.id ?? i)}
+                emptyState="No payslips available yet. Published monthly salary slips appear here."
+                columns={[
+                  { key: 'payPeriod', header: 'Pay Period', cell: (ps) => textOf(ps, 'payPeriod', 'month') },
+                  { key: 'netPay', header: 'Net Pay', cell: (ps) => <span className="font-mono-num font-semibold">INR {textOf(ps, 'netPay', 'netSalary')}</span> },
+                  { key: 'status', header: 'Status', cell: () => <StatusBadge status="PAID" label="Paid" /> },
+                ]}
+              />
+            )}
           </CardContent>
         </Card>
       </div>
     );
   }
 
+  const pendingApprovalCount = leaves.length + expenses.length + timesheets.length;
+  const complianceCount = alerts.length + anomalies.length;
+
+  function handleRegisterAgency(e: FormEvent) {
+    e.preventDefault();
+    if (!agencyName.trim()) return;
+    void runAction('Contractor agency added.', async () => {
+      await ext.createHrContractorAgency(orgId!, { name: agencyName.trim() });
+      setAgencyName('');
+    });
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`HR Payroll, Approvals, Compliance & Contractors (Org #${orgId})`}
-        description="Execute monthly payroll cycles & payslips, approve leave/expense/timesheet queues, audit TimeGuard & PF/ESI alerts, and manage contractor agencies."
+        title="HR Payroll, Approvals, Compliance & Contractors"
+        description="Manage payroll runs, review expense and timesheet queues, resolve TimeGuard alerts, and oversee contractor agencies."
+        actions={
+          isHr ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                aria-label="Pay period (YYYY-MM)"
+                placeholder="YYYY-MM"
+                className="h-10 w-32 font-mono-num"
+                value={runPeriod}
+                onChange={(e) => setRunPeriod(e.target.value)}
+              />
+              <Button
+                leftIcon={<PlusIcon size={16} />}
+                disabled={busy || !runPeriod.trim()}
+                onClick={() => void runAction('Payroll run created.', () => ext.createHrPayrollRun(orgId, { payPeriod: runPeriod.trim() }))}
+              >
+                Create Pay Run
+              </Button>
+            </div>
+          ) : undefined
+        }
       />
 
       {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <StatCard label="Payroll Runs" value={runs.length} helper={`My Payslips: ${payslips.length}`} />
-        <StatCard label="Pending Approvals" value={leaves.length + expenses.length + timesheets.length} />
-        <StatCard label="Compliance & TimeGuard" value={alerts.length + anomalies.length} />
-        <StatCard label="Contractor Agencies" value={agencies.length} helper={`Workers: ${workers.length}`} />
-      </div>
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Payroll Runs"
+          value={<span className="font-mono-num">{runs.length}</span>}
+          helper={`My payslips: ${payslips.length}`}
+          icon={<PaymentsIcon size={18} />}
+        />
+        <StatCard
+          label="Pending Approvals"
+          value={<span className="font-mono-num">{pendingApprovalCount}</span>}
+          helper={`${leaves.length} leaves · ${expenses.length} expenses · ${timesheets.length} timesheets`}
+          icon={<PendingActionsIcon size={18} />}
+        />
+        <StatCard
+          label="Compliance & TimeGuard"
+          value={<span className={complianceCount > 0 ? 'font-mono-num text-[var(--mana-danger)]' : 'font-mono-num'}>{complianceCount}</span>}
+          helper={`${alerts.length} alerts · ${anomalies.length} anomalies`}
+          icon={<AlertTriangleIcon size={18} />}
+        />
+        <StatCard
+          label="Contractor Agencies"
+          value={<span className="font-mono-num">{agencies.length}</span>}
+          helper={`${workers.length} agency workers`}
+          icon={<BuildingIcon size={18} />}
+        />
+      </section>
 
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            ['payroll', 'Payroll & Payslips'],
-            ['approvals', 'Leaves, Expenses & Timesheets'],
-            ['compliance-timeguard', 'Compliance & TimeGuard'],
-            ['contractors', 'Contractor Agencies'],
-          ] as Array<[HrTab, string]>
-        ).map(([id, label]) => (
-          <Button key={id} variant={tab === id ? 'primary' : 'outline'} size="sm" onClick={() => setTab(id)}>{label}</Button>
-        ))}
-      </div>
+      <UnderlineTabs
+        ariaLabel="HR operations sections"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'payroll', label: 'Payroll & Payslips' },
+          { id: 'approvals', label: 'Leaves, Expenses & Timesheets', badge: pendingApprovalCount || undefined },
+          { id: 'compliance-timeguard', label: 'Compliance & TimeGuard', badge: complianceCount || undefined },
+          { id: 'contractors', label: 'Contractor Agencies', badge: agencies.length || undefined },
+        ]}
+      />
 
       {loading ? <div className="grid min-h-40 place-items-center"><Spinner label="Loading HR operations" /></div> : null}
 
       {!loading && tab === 'payroll' && (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <CardHeader><CardTitle>Organization Payroll Runs</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              {isHr ? (
-                <div className="flex gap-2">
-                  <Input placeholder="YYYY-MM" value={runPeriod} onChange={(e) => setRunPeriod(e.target.value)} />
-                  <Button disabled={busy} onClick={() => void runAction('Payroll run created.', () => ext.createHrPayrollRun(orgId, { payPeriod: runPeriod }))}>New Run</Button>
-                </div>
-              ) : null}
-              {runs.map((run, idx) => {
-                const id = String(run.id ?? idx);
-                return (
-                  <div key={id} className="space-y-2 rounded-lg border p-3 text-sm">
-                    <div className="flex items-center justify-between">
-                      <strong>{textOf(run, 'payPeriod', 'name')}</strong>
-                      <Badge>{textOf(run, 'status')}</Badge>
-                    </div>
-                    {isHr ? (
-                      <div className="flex flex-wrap gap-2">
+        <div className="space-y-6">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-heading text-base font-bold text-[var(--foreground)]">Organisation Payroll Runs</h2>
+              {isHr ? <Badge variant="primary">HR Controls</Badge> : null}
+            </div>
+            <DataTable
+              rows={runs}
+              getRowId={(r, i) => String(r.id ?? i)}
+              emptyState="No payroll runs created yet."
+              columns={[
+                { key: 'id', header: 'Run ID', cell: (r) => <span className="font-mono-num text-xs text-[var(--muted-foreground)]">{textOf(r, 'runCode', 'id')}</span> },
+                { key: 'payPeriod', header: 'Pay Period', cell: (r) => <span className="font-medium">{textOf(r, 'payPeriod', 'name')}</span> },
+                { key: 'grossTotal', header: 'Gross Total', cell: (r) => <span className="font-mono-num text-xs">{r.grossTotal !== undefined ? `INR ${String(r.grossTotal)}` : '—'}</span> },
+                { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={textOf(r, 'status')} /> },
+                {
+                  key: 'actions',
+                  header: 'Actions',
+                  align: 'right',
+                  cell: (run) => {
+                    const id = String(run.id ?? '');
+                    if (!isHr || !id) return <span className="text-xs text-[var(--muted-foreground)]">View only</span>;
+                    return (
+                      <div className="flex flex-wrap justify-end gap-1.5">
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Payroll processed.', () => ext.processHrPayrollRun(orgId, id))}>Process</Button>
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Payroll approved.', () => ext.approveHrPayrollRun(orgId, id))}>Approve</Button>
                         <Button size="sm" disabled={busy} onClick={() => void runAction('Payslips published.', () => ext.publishHrPayrollRun(orgId, id))}>Publish</Button>
                       </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </CardContent>
-          </Card>
+                    );
+                  },
+                },
+              ]}
+            />
+          </div>
 
-          <Card>
-            <CardHeader><CardTitle>My Payslips</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              {payslips.length === 0 ? <EmptyState title="No payslips available" description="Published monthly salary slips appear here." /> : payslips.map((ps, idx) => (
-                <div key={String(ps.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                  <span>{textOf(ps, 'payPeriod', 'month')}</span>
-                  <Badge variant="success">INR {textOf(ps, 'netPay', 'netSalary')}</Badge>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+          <div className="space-y-3">
+            <h2 className="font-heading text-base font-bold text-[var(--foreground)]">My Payslips</h2>
+            <DataTable
+              rows={payslips}
+              getRowId={(r, i) => String(r.id ?? i)}
+              emptyState="No payslips available yet. Published monthly salary slips appear here."
+              columns={[
+                { key: 'payPeriod', header: 'Pay Period', cell: (ps) => textOf(ps, 'payPeriod', 'month') },
+                { key: 'netPay', header: 'Net Pay', cell: (ps) => <span className="font-mono-num font-semibold">INR {textOf(ps, 'netPay', 'netSalary')}</span> },
+                { key: 'status', header: 'Status', cell: (ps) => <StatusBadge status={textOf(ps, 'status') === '—' ? 'PAID' : textOf(ps, 'status')} /> },
+              ]}
+            />
+          </div>
         </div>
       )}
 
       {!loading && tab === 'approvals' && (
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-6 lg:grid-cols-3">
           <Card>
-            <CardHeader><CardTitle>Leave Requests</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              {leaves.map((l, idx) => {
-                const id = String(l.id ?? idx);
-                return (
-                  <div key={id} className="space-y-2 rounded-lg border p-2.5 text-sm">
-                    <p className="font-semibold">{textOf(l, 'employeeName', 'leaveType')}</p>
-                    <div className="flex gap-2">
-                      <Button size="sm" disabled={busy} onClick={() => void runAction('Leave approved.', () => ext.approveHrLeaveRequest(id))}>Approve</Button>
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Leave rejected.', () => ext.rejectHrLeaveRequest(id))}>Reject</Button>
+            <CardHeader className="flex-row items-center justify-between">
+              <CardTitle>Leave Requests ({leaves.length})</CardTitle>
+            </CardHeader>
+            <CardContent className="divide-y divide-[var(--border)]">
+              {leaves.length === 0 ? (
+                <p className="py-4 text-sm text-[var(--muted-foreground)]">No pending leave requests.</p>
+              ) : (
+                leaves.map((l, idx) => {
+                  const id = String(l.id ?? idx);
+                  return (
+                    <div key={id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-[var(--foreground)]">{textOf(l, 'employeeName', 'leaveType')}</p>
+                        <p className="font-mono-num text-xs text-[var(--muted-foreground)]">{textOf(l, 'fromDate', 'status')}</p>
+                      </div>
+                      <div className="flex shrink-0 gap-1.5">
+                        <Button size="sm" disabled={busy} onClick={() => void runAction('Leave approved.', () => ext.approveHrLeaveRequest(id))}>Approve</Button>
+                        <Button size="sm" variant="outline" className="text-[var(--destructive)]" disabled={busy} onClick={() => void runAction('Leave rejected.', () => ext.rejectHrLeaveRequest(id))}>Reject</Button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Expense Claims</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              {expenses.map((ex, idx) => {
-                const id = String(ex.id ?? idx);
-                return (
-                  <div key={id} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
-                    <span>{textOf(ex, 'title', 'category')} · INR {textOf(ex, 'amount')}</span>
-                    <Button size="sm" disabled={busy} onClick={() => void runAction('Expense approved.', () => ext.approveHrExpenseClaim(orgId, id))}>Approve</Button>
-                  </div>
-                );
-              })}
+            <CardHeader>
+              <CardTitle>Expense Claims Queue ({expenses.length})</CardTitle>
+            </CardHeader>
+            <CardContent className="divide-y divide-[var(--border)]">
+              {expenses.length === 0 ? (
+                <p className="py-4 text-sm text-[var(--muted-foreground)]">No pending expense claims.</p>
+              ) : (
+                expenses.map((ex, idx) => {
+                  const id = String(ex.id ?? idx);
+                  return (
+                    <div key={id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-[var(--foreground)]">{textOf(ex, 'title', 'category')}</p>
+                        <p className="font-mono-num text-xs text-[var(--muted-foreground)]">INR {textOf(ex, 'amount')}</p>
+                      </div>
+                      <Button size="sm" disabled={busy} onClick={() => void runAction('Expense approved.', () => ext.approveHrExpenseClaim(orgId, id))}>Approve</Button>
+                    </div>
+                  );
+                })
+              )}
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Pending Timesheets</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              {timesheets.map((ts, idx) => {
-                const id = String(ts.id ?? idx);
-                return (
-                  <div key={id} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
-                    <span>{textOf(ts, 'employeeName', 'weekLabel')}</span>
-                    <Button size="sm" disabled={busy} onClick={() => void runAction('Timesheet approved.', () => ext.approveHrTimesheet(id))}>Approve</Button>
-                  </div>
-                );
-              })}
+            <CardHeader>
+              <CardTitle>Timesheets Queue ({timesheets.length})</CardTitle>
+            </CardHeader>
+            <CardContent className="divide-y divide-[var(--border)]">
+              {timesheets.length === 0 ? (
+                <p className="py-4 text-sm text-[var(--muted-foreground)]">No pending timesheets.</p>
+              ) : (
+                timesheets.map((ts, idx) => {
+                  const id = String(ts.id ?? idx);
+                  return (
+                    <div key={id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-[var(--foreground)]">{textOf(ts, 'employeeName', 'weekLabel')}</p>
+                        <p className="font-mono-num text-xs text-[var(--muted-foreground)]">{textOf(ts, 'totalHours', 'weekStartDate')}</p>
+                      </div>
+                      <Button size="sm" disabled={busy} onClick={() => void runAction('Timesheet approved.', () => ext.approveHrTimesheet(id))}>Approve</Button>
+                    </div>
+                  );
+                })
+              )}
             </CardContent>
           </Card>
         </div>
       )}
 
       {!loading && tab === 'compliance-timeguard' && (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <CardHeader><CardTitle>Statutory Compliance Alerts</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              {isManager ? <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Compliance scan completed.', () => ext.generateHrComplianceAlerts(orgId))}>Run Compliance Scan</Button> : null}
-              {alerts.map((al, idx) => (
-                <div key={String(al.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                  <span>{textOf(al, 'title', 'alertType')}</span>
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Alert resolved.', () => ext.resolveHrComplianceAlert(orgId, String(al.id ?? idx)))}>Resolve</Button>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-heading text-base font-bold text-[var(--foreground)]">Statutory Compliance &amp; TimeGuard Anomalies</h2>
+            {isManager ? (
+              <Button size="sm" variant="outline" leftIcon={<ShieldCheckIcon size={15} />} disabled={busy} onClick={() => void runAction('Compliance scan completed.', () => ext.generateHrComplianceAlerts(orgId))}>
+                Run Compliance Scan
+              </Button>
+            ) : null}
+          </div>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card>
+              <CardHeader><CardTitle>Statutory Compliance Alerts ({alerts.length})</CardTitle></CardHeader>
+              <CardContent className="divide-y divide-[var(--border)]">
+                {alerts.length === 0 ? (
+                  <p className="py-4 text-sm text-[var(--muted-foreground)]">No active compliance alerts.</p>
+                ) : (
+                  alerts.map((al, idx) => (
+                    <div key={String(al.id ?? idx)} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[var(--foreground)]">{textOf(al, 'title', 'alertType')}</p>
+                        <p className="text-xs text-[var(--muted-foreground)]">{textOf(al, 'description', 'severity')}</p>
+                      </div>
+                      <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Alert resolved.', () => ext.resolveHrComplianceAlert(orgId, String(al.id ?? idx)))}>Resolve</Button>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader><CardTitle>TimeGuard Attendance Anomalies</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              {anomalies.map((an, idx) => (
-                <div key={String(an.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                  <span>{textOf(an, 'employeeName', 'anomalyType')}</span>
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Anomaly resolved.', () => ext.resolveHrTimeguardAnomaly(orgId, String(an.id ?? idx)))}>Resolve</Button>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+            <Card>
+              <CardHeader><CardTitle>TimeGuard Attendance Anomalies ({anomalies.length})</CardTitle></CardHeader>
+              <CardContent className="divide-y divide-[var(--border)]">
+                {anomalies.length === 0 ? (
+                  <p className="py-4 text-sm text-[var(--muted-foreground)]">No open TimeGuard anomalies.</p>
+                ) : (
+                  anomalies.map((an, idx) => (
+                    <div key={String(an.id ?? idx)} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[var(--foreground)]">{textOf(an, 'employeeName', 'anomalyType')}</p>
+                        <p className="text-xs text-[var(--muted-foreground)]">{textOf(an, 'details', 'anomalyDate')}</p>
+                      </div>
+                      <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Anomaly resolved.', () => ext.resolveHrTimeguardAnomaly(orgId, String(an.id ?? idx)))}>Resolve</Button>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </div>
       )}
 
       {!loading && tab === 'contractors' && (
-        <div className="space-y-4">
+        <div className="grid gap-6 lg:grid-cols-3">
           {isManager ? (
-            <Card>
-              <CardHeader><CardTitle>Register Staffing / Housekeeping Agency</CardTitle></CardHeader>
-              <CardContent className="flex flex-wrap gap-3">
-                <Input placeholder="Agency name" value={agencyName} onChange={(e) => setAgencyName(e.target.value)} className="max-w-xs" />
-                <Button disabled={busy || !agencyName.trim()} onClick={() => void runAction('Contractor agency added.', async () => {
-                  await ext.createHrContractorAgency(orgId, { name: agencyName.trim() });
-                  setAgencyName('');
-                })}>Register Agency</Button>
+            <Card className="h-fit">
+              <CardHeader><CardTitle>Register Contractor Agency</CardTitle></CardHeader>
+              <CardContent>
+                <form className="space-y-4" onSubmit={handleRegisterAgency}>
+                  <FormField label="Agency Name" htmlFor="agency-name-input" required>
+                    <Input id="agency-name-input" placeholder="e.g., Pacific Temp Staffing" value={agencyName} onChange={(e) => setAgencyName(e.target.value)} required />
+                  </FormField>
+                  <Button type="submit" className="w-full" disabled={busy || !agencyName.trim()}>Register Agency</Button>
+                </form>
               </CardContent>
             </Card>
           ) : null}
-          <div className="grid gap-3 md:grid-cols-2">
-            {agencies.map((ag, idx) => (
-              <Card key={String(ag.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
-                <span>{textOf(ag, 'name', 'agencyName')}</span>
-                <Badge>{textOf(ag, 'status')}</Badge>
-              </CardContent></Card>
-            ))}
+
+          <div className={isManager ? 'lg:col-span-2' : 'lg:col-span-3'}>
+            <DataTable
+              rows={agencies}
+              getRowId={(r, i) => String(r.id ?? i)}
+              emptyState="No contractor agencies registered yet."
+              columns={[
+                { key: 'name', header: 'Agency', cell: (ag) => <span className="font-medium">{textOf(ag, 'name', 'agencyName')}</span> },
+                { key: 'contact', header: 'Contact', cell: (ag) => <span className="text-xs text-[var(--muted-foreground)]">{textOf(ag, 'contactEmail', 'phone')}</span> },
+                { key: 'status', header: 'Status', cell: (ag) => <StatusBadge status={textOf(ag, 'status')} /> },
+              ]}
+            />
           </div>
         </div>
       )}

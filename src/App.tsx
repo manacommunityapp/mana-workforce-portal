@@ -1,11 +1,30 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
 import type { HrOrganizationSummary } from '@manacommunityapp/types';
-import { AppShell, AuthPanel, Badge, Button, Card, CardContent, MyAccessView, NotificationBanner, PageHeader, PortalAnalyticsHubView, Select, Spinner, UserProfileMenu } from '@manacommunityapp/ui-kit';
+import { AppShell, AuthPanel, Badge, Button, Card, CardContent, MyAccessView, PortalAnalyticsHubView, Select, Spinner, UserProfileMenu } from '@manacommunityapp/ui-kit';
 import { api, onUnauthorized, workforceApi } from './lib/api';
 import { getOrgHrAccess, isWorkforceKnownRoute, resolveWorkforceRoute } from './lib/access';
+import {
+  AnalyticsIcon,
+  BadgeIcon,
+  BoxIcon,
+  BriefcaseIcon,
+  ClockIcon,
+  CloudOffIcon,
+  DashboardIcon,
+  ForecastIcon,
+  HubIcon,
+  LockIcon,
+  OrgTreeIcon,
+  PaymentsIcon,
+  SchoolIcon,
+  StorefrontIcon,
+  SupportIcon,
+  SwapIcon,
+  UsersIcon,
+} from './components/Icons';
 import OverviewPage from './OverviewPage';
 import DirectoryAttendancePage from './DirectoryAttendancePage';
 import SkillPassportPage from './SkillPassportPage';
@@ -31,35 +50,35 @@ const navGroups = [
     id: 'core-hrm',
     title: 'Core HRM',
     items: [
-      { id: 'overview', label: 'Overview', href: '/' },
-      { id: 'directory', label: 'Directory & Attendance', href: '/directory' },
-      { id: 'hr-ops', label: 'Payroll, Leaves & Compliance', href: '/hr-ops' },
+      { id: 'overview', label: 'Overview', href: '/', icon: <DashboardIcon size={16} /> },
+      { id: 'directory', label: 'Directory & Attendance', href: '/directory', icon: <UsersIcon size={16} /> },
+      { id: 'hr-ops', label: 'Payroll, Leaves & Compliance', href: '/hr-ops', icon: <PaymentsIcon size={16} /> },
     ],
   },
   {
     id: 'talent-workplace',
     title: 'Talent & Workplace',
     items: [
-      { id: 'assets', label: 'Assets', href: '/assets' },
-      { id: 'helpdesk', label: 'Helpdesk & Notices', href: '/helpdesk' },
-      { id: 'learning', label: 'Learning', href: '/learning' },
-      { id: 'performance', label: 'Performance', href: '/performance' },
-      { id: 'recruitment', label: 'Recruitment', href: '/recruitment' },
-      { id: 'reports', label: 'Reports', href: '/reports' },
-      { id: 'org-chart', label: 'Org Chart', href: '/org-chart' },
+      { id: 'assets', label: 'Assets', href: '/assets', icon: <BoxIcon size={16} /> },
+      { id: 'helpdesk', label: 'Helpdesk & Notices', href: '/helpdesk', icon: <SupportIcon size={16} /> },
+      { id: 'learning', label: 'Learning', href: '/learning', icon: <SchoolIcon size={16} /> },
+      { id: 'performance', label: 'Performance', href: '/performance', icon: <ForecastIcon size={16} /> },
+      { id: 'recruitment', label: 'Recruitment', href: '/recruitment', icon: <BriefcaseIcon size={16} /> },
+      { id: 'reports', label: 'Reports', href: '/reports', icon: <AnalyticsIcon size={16} /> },
+      { id: 'org-chart', label: 'Org Chart', href: '/org-chart', icon: <OrgTreeIcon size={16} /> },
     ],
   },
   {
     id: 'workforce-360',
     title: 'Workforce 360',
     items: [
-      { id: 'skill-passport', label: 'Skill Passport', href: '/skill-passport' },
-      { id: 'workforce-pool', label: 'Workforce Pool', href: '/workforce-pool' },
-      { id: 'job-board', label: 'Job Board', href: '/job-board' },
-      { id: 'duty-handover', label: 'Duty Handover', href: '/duty-handover' },
-      { id: 'integrations', label: 'Integrations', href: '/integrations' },
-      { id: 'forecasting', label: 'Forecasting', href: '/forecasting' },
-      { id: 'analytics', label: 'Analytics Hub', href: '/analytics' },
+      { id: 'skill-passport', label: 'Skill Passport', href: '/skill-passport', icon: <BadgeIcon size={16} /> },
+      { id: 'workforce-pool', label: 'Workforce Pool', href: '/workforce-pool', icon: <ClockIcon size={16} /> },
+      { id: 'job-board', label: 'Job Board', href: '/job-board', icon: <StorefrontIcon size={16} /> },
+      { id: 'duty-handover', label: 'Duty Handover', href: '/duty-handover', icon: <SwapIcon size={16} /> },
+      { id: 'integrations', label: 'Integrations', href: '/integrations', icon: <HubIcon size={16} /> },
+      { id: 'forecasting', label: 'Forecasting', href: '/forecasting', icon: <ForecastIcon size={16} /> },
+      { id: 'analytics', label: 'Analytics Hub', href: '/analytics', icon: <AnalyticsIcon size={16} /> },
     ],
   },
 ];
@@ -72,6 +91,35 @@ type Session =
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+}
+
+function BrandTile({ size = 'md' }: { size?: 'sm' | 'md' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={
+        size === 'sm'
+          ? 'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)] text-xs font-bold text-white shadow-xs'
+          : 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)] text-sm font-bold text-white shadow-xs'
+      }
+    >
+      M
+    </span>
+  );
+}
+
+function AccessStateShell({ children }: { children: ReactNode }) {
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center bg-[var(--background)] p-4 sm:p-6">
+      <div className="w-full max-w-md space-y-5">
+        <div className="flex items-center justify-center gap-3">
+          <BrandTile size="md" />
+          <span className="font-heading text-lg font-bold tracking-tight text-[var(--foreground)]">{portalName}</span>
+        </div>
+        {children}
+      </div>
+    </main>
+  );
 }
 
 function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
@@ -116,33 +164,55 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
       portal="workforce"
       subject={user}
       rule={workforceRule}
-      fallback={<main className="grid min-h-screen place-items-center"><Spinner label="Verifying workforce access" /></main>}
-      denied={(decision) => (
-        <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6">
+      fallback={
+        <AccessStateShell>
           <Card>
-            <CardContent className="space-y-4 p-6">
-              <PageHeader title="Workforce portal unavailable" description={decision.message} />
-              {decision.reason === 'role_or_permission_required' ? <MyAccessView client={myAccess} /> : null}
-              <Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button>
+            <CardContent className="flex flex-col items-center gap-4 p-6 text-center">
+              <Spinner label="Verifying workforce access" />
+              <p className="text-sm text-[var(--muted-foreground)]">Checking organisation memberships and HR permissions…</p>
             </CardContent>
           </Card>
-        </main>
+        </AccessStateShell>
+      }
+      denied={(decision) => (
+        <AccessStateShell>
+          <Card>
+            <CardContent className="space-y-5 p-6">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--mana-warning-container)] text-[var(--mana-on-warning-container)]">
+                  <LockIcon size={18} />
+                </div>
+                <div className="space-y-1">
+                  <h1 className="font-heading text-lg font-bold text-[var(--foreground)]">Workforce portal unavailable</h1>
+                  <p className="text-sm text-[var(--muted-foreground)]">{decision.message}</p>
+                </div>
+              </div>
+              {decision.reason === 'role_or_permission_required' ? <MyAccessView client={myAccess} /> : null}
+              <Button variant="outline" className="w-full" onClick={onLogout} disabled={busy}>Sign out</Button>
+            </CardContent>
+          </Card>
+        </AccessStateShell>
       )}
     >
       <AppShell
-        brand={<span className="font-bold tracking-tight text-white">Mana</span>}
+        brand={
+          <span className="flex items-center gap-2.5 text-white">
+            <BrandTile size="sm" />
+            <span className="font-bold tracking-tight">Mana</span>
+          </span>
+        }
         portalName={portalName}
         sidebarVariant="brand"
         activeItemId={activeItemId}
         navGroups={navGroups}
         onNavigate={(item) => { if (item.href) navigate(item.href); }}
         headerActions={
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {organizations.length > 0 ? (
               <Select
                 id="active-hrm-org"
                 aria-label="Active organisation"
-                className="w-52"
+                className="h-9 w-48 sm:w-56 bg-[var(--card)]"
                 value={activeOrgId ?? ''}
                 onChange={(e) => setActiveOrgId(e.target.value ? Number(e.target.value) : null)}
               >
@@ -151,7 +221,12 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
                 ))}
               </Select>
             ) : null}
-            <Badge variant={myRole ? 'success' : 'default'}>{isManager ? 'HR / Manager' : myRole ? 'Employee' : 'No HR role here'}</Badge>
+            <Badge
+              variant={myRole ? (isManager ? 'primary' : 'success') : 'default'}
+              className="hidden sm:inline-flex"
+            >
+              {isManager ? 'HR / Manager' : myRole ? 'Employee' : 'No HR role here'}
+            </Badge>
           </div>
         }
         userMenu={
@@ -203,10 +278,7 @@ export default function App() {
   const [session, setSession] = useState<Session>({ status: 'loading' });
   const [sessionNotice, setSessionNotice] = useState('');
   const sessionStatusRef = useRef<Session['status']>('loading');
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     sessionStatusRef.current = session.status;
@@ -233,21 +305,6 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  async function handleLogin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      await auth.login({ identifier: identifier.trim(), password });
-      setPassword('');
-      setSession({ status: 'ready', user: await auth.getMe() });
-    } catch (cause) {
-      setError(errorMessage(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleLogout() {
     setBusy(true);
     try {
@@ -260,14 +317,43 @@ export default function App() {
     setBusy(false);
   }
 
-  if (session.status === 'loading') return <main className="grid min-h-screen place-items-center"><Spinner label="Checking your Mana session" /></main>;
-  if (session.status === 'error') {
+  if (session.status === 'loading') {
     return (
-      <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6">
-        <Card><CardContent className="space-y-4 p-6"><PageHeader title="Could not verify your session" description={session.message} /><Button onClick={() => window.location.reload()}>Try again</Button></CardContent></Card>
-      </main>
+      <AccessStateShell>
+        <Card>
+          <CardContent className="flex flex-col items-center gap-4 p-7 text-center">
+            <Spinner label="Verifying your session" />
+            <div className="space-y-1">
+              <h1 className="font-heading text-base font-bold text-[var(--foreground)]">Verifying your session</h1>
+              <p className="text-sm text-[var(--muted-foreground)]">Checking organisation memberships and HR permissions…</p>
+            </div>
+          </CardContent>
+        </Card>
+      </AccessStateShell>
     );
   }
+
+  if (session.status === 'error') {
+    return (
+      <AccessStateShell>
+        <Card>
+          <CardContent className="space-y-5 p-6">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--mana-danger-container)] text-[var(--mana-on-danger-container)]">
+                <CloudOffIcon size={18} />
+              </div>
+              <div className="space-y-1">
+                <h1 className="font-heading text-lg font-bold text-[var(--foreground)]">Unable to verify session</h1>
+                <p className="text-sm text-[var(--muted-foreground)]">{session.message}</p>
+              </div>
+            </div>
+            <Button className="w-full" onClick={() => window.location.reload()}>Retry Verification</Button>
+          </CardContent>
+        </Card>
+      </AccessStateShell>
+    );
+  }
+
   if (session.status === 'signed-out') {
     return (
       <AuthPanel

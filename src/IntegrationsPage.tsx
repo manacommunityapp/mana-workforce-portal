@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { MwFreshAssignment, MwIntegrationConfig, MwOperationalAssignment } from '@manacommunityapp/types';
-import { Badge, Button, Card, CardContent, DataTable, EmptyState, FormField, Input, NotificationBanner, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
+import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, EmptyState, FormField, Input, NotificationBanner, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
 import { workforceApi } from './lib/api';
+import { StatusBadge } from './components/StatusBadge';
 
 export default function IntegrationsPage({ orgId, isManager }: { orgId: number | null; isManager: boolean }) {
   const [config, setConfig] = useState<MwIntegrationConfig | null>(null);
@@ -84,91 +85,87 @@ export default function IntegrationsPage({ orgId, isManager }: { orgId: number |
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Mana Ecosystem Integrations" description="Configure workforce dispatch and payout rules for Mana Fresh, Home Services, and Sports." />
-      {message ? <NotificationBanner variant={message.kind}>{message.text}</NotificationBanner> : null}
+      <PageHeader
+        title="Mana Ecosystem Integrations"
+        description="Configure workforce dispatch and payout rules for Mana Fresh, Home Services, and Sports."
+        actions={
+          isManager && config ? (
+            <Button type="submit" form="integrations-config-form" disabled={busy}>
+              Save Configuration
+            </Button>
+          ) : undefined
+        }
+      />
+      {message ? <NotificationBanner variant={message.kind} onDismiss={() => setMessage(null)}>{message.text}</NotificationBanner> : null}
 
       {config ? (
         <Card>
-          <CardContent className="p-5">
-            <form className="space-y-4" onSubmit={saveConfig}>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <label className="flex items-center gap-2 rounded-lg border border-[var(--border)] p-3 text-sm font-medium">
-                  <input id="int-fresh" type="checkbox" disabled={!isManager} checked={config.freshEnabled} onChange={(e) => setConfig({ ...config, freshEnabled: e.target.checked })} />
-                  Mana Fresh Delivery Workforce
+          <CardHeader><CardTitle>Connected Mana Services &amp; Payout Rules</CardTitle></CardHeader>
+          <CardContent>
+            <form id="integrations-config-form" className="space-y-5" onSubmit={saveConfig}>
+              <div className="grid gap-3 md:grid-cols-3">
+                <label className="flex items-start gap-3 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-4 text-sm">
+                  <input id="int-fresh" type="checkbox" className="mt-0.5 h-4 w-4 rounded border-[var(--border)] text-[var(--primary)]" disabled={!isManager} checked={config.freshEnabled} onChange={(e) => setConfig({ ...config, freshEnabled: e.target.checked })} />
+                  <div>
+                    <span className="block font-semibold text-[var(--foreground)]">Mana Fresh Delivery Workforce</span>
+                    <span className="text-xs text-[var(--muted-foreground)]">Order dispatch &amp; route incentives</span>
+                  </div>
                 </label>
-                <label className="flex items-center gap-2 rounded-lg border border-[var(--border)] p-3 text-sm font-medium">
-                  <input id="int-homes" type="checkbox" disabled={!isManager} checked={config.homesEnabled} onChange={(e) => setConfig({ ...config, homesEnabled: e.target.checked })} />
-                  Mana Home Services Technicians
+                <label className="flex items-start gap-3 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-4 text-sm">
+                  <input id="int-homes" type="checkbox" className="mt-0.5 h-4 w-4 rounded border-[var(--border)] text-[var(--primary)]" disabled={!isManager} checked={config.homesEnabled} onChange={(e) => setConfig({ ...config, homesEnabled: e.target.checked })} />
+                  <div>
+                    <span className="block font-semibold text-[var(--foreground)]">Mana Home Services Technicians</span>
+                    <span className="text-xs text-[var(--muted-foreground)]">Maintenance &amp; repair bookings</span>
+                  </div>
                 </label>
-                <label className="flex items-center gap-2 rounded-lg border border-[var(--border)] p-3 text-sm font-medium">
-                  <input id="int-sports" type="checkbox" disabled={!isManager} checked={config.sportsEnabled} onChange={(e) => setConfig({ ...config, sportsEnabled: e.target.checked })} />
-                  Mana Sports Coaches &amp; Event Staff
+                <label className="flex items-start gap-3 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-4 text-sm">
+                  <input id="int-sports" type="checkbox" className="mt-0.5 h-4 w-4 rounded border-[var(--border)] text-[var(--primary)]" disabled={!isManager} checked={config.sportsEnabled} onChange={(e) => setConfig({ ...config, sportsEnabled: e.target.checked })} />
+                  <div>
+                    <span className="block font-semibold text-[var(--foreground)]">Mana Sports Coaches &amp; Event Staff</span>
+                    <span className="text-xs text-[var(--muted-foreground)]">Facility stewards &amp; coaches</span>
+                  </div>
                 </label>
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
                 <FormField label="Base Delivery Pay (₹)" htmlFor="pay-base">
-                  <Input id="pay-base" type="number" min="0" step="0.01" disabled={!isManager} value={pay.baseDeliveryPay} onChange={(e) => setPay((p) => ({ ...p, baseDeliveryPay: e.target.value }))} />
+                  <Input id="pay-base" type="number" min="0" step="0.01" className="font-mono-num" disabled={!isManager} value={pay.baseDeliveryPay} onChange={(e) => setPay((p) => ({ ...p, baseDeliveryPay: e.target.value }))} />
                 </FormField>
                 <FormField label="Per Km Rate (₹)" htmlFor="pay-km">
-                  <Input id="pay-km" type="number" min="0" step="0.01" disabled={!isManager} value={pay.perKmRate} onChange={(e) => setPay((p) => ({ ...p, perKmRate: e.target.value }))} />
+                  <Input id="pay-km" type="number" min="0" step="0.01" className="font-mono-num" disabled={!isManager} value={pay.perKmRate} onChange={(e) => setPay((p) => ({ ...p, perKmRate: e.target.value }))} />
                 </FormField>
                 <FormField label="On-Time Bonus (₹)" htmlFor="pay-bonus">
-                  <Input id="pay-bonus" type="number" min="0" step="0.01" disabled={!isManager} value={pay.onTimeBonus} onChange={(e) => setPay((p) => ({ ...p, onTimeBonus: e.target.value }))} />
+                  <Input id="pay-bonus" type="number" min="0" step="0.01" className="font-mono-num" disabled={!isManager} value={pay.onTimeBonus} onChange={(e) => setPay((p) => ({ ...p, onTimeBonus: e.target.value }))} />
                 </FormField>
               </div>
-              {isManager ? <Button type="submit" disabled={busy}>Save Configuration</Button> : null}
             </form>
           </CardContent>
         </Card>
       ) : null}
 
       {config?.freshEnabled ? (
-        <DataTable
-          rows={deliveries}
-          getRowId={(r) => r.id}
-          emptyState="No Mana Fresh deliveries recorded."
-          columns={[
-            { key: 'freshOrderId', header: 'Order' },
-            { key: 'route', header: 'Route', cell: (r) => `${r.pickupLocation ?? '—'} → ${r.dropLocation ?? '—'}` },
-            { key: 'totalIncentive', header: 'Incentive', cell: (r) => `₹${(r.totalIncentive ?? 0).toFixed(2)}` },
-            { key: 'status', header: 'Status', cell: (r) => <Badge variant={r.operationalAssignment.status === 'COMPLETED' ? 'success' : 'warning'}>{r.operationalAssignment.status}</Badge> },
-            {
-              key: 'action',
-              header: 'Action',
-              cell: (r) =>
-                r.operationalAssignment.status !== 'COMPLETED' ? (
-                  <Button
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => void complete(workforceApi.completeFreshDelivery(orgId, r.id, r.estimatedKm ?? 1, true, 5))}
-                  >
-                    Mark Complete
-                  </Button>
-                ) : '—',
-            },
-          ]}
-        />
-      ) : null}
-
-      {config?.homesEnabled ? (
         <Card>
-          <CardContent className="space-y-3 p-5">
-            <h2 className="text-base font-semibold">Mana Home Services Assignments</h2>
+          <CardHeader><CardTitle>Mana Fresh Deliveries</CardTitle></CardHeader>
+          <CardContent>
             <DataTable
-              rows={homesAssignments}
+              rows={deliveries}
               getRowId={(r) => r.id}
-              emptyState="No Mana Home Services assignments recorded."
+              emptyState="No Mana Fresh deliveries recorded."
               columns={[
-                { key: 'sourceRefId', header: 'Booking Ref', cell: (r) => `#${r.sourceRefId}` },
-                { key: 'assignmentType', header: 'Type', cell: (r) => r.assignmentType ?? 'SERVICE_JOB' },
-                { key: 'employeeId', header: 'Technician', cell: (r) => `Emp #${r.employeeId}` },
-                { key: 'status', header: 'Status', cell: (r) => <Badge variant={r.status === 'COMPLETED' ? 'success' : 'warning'}>{r.status}</Badge> },
+                { key: 'freshOrderId', header: 'Order', cell: (r) => <span className="font-mono-num text-xs">{r.freshOrderId}</span> },
+                { key: 'route', header: 'Route', cell: (r) => `${r.pickupLocation ?? '—'} → ${r.dropLocation ?? '—'}` },
+                { key: 'totalIncentive', header: 'Incentive', cell: (r) => <span className="font-mono-num text-xs font-semibold">₹{(r.totalIncentive ?? 0).toFixed(2)}</span> },
+                { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.operationalAssignment.status} /> },
                 {
                   key: 'action',
                   header: 'Action',
+                  align: 'right',
                   cell: (r) =>
-                    r.status !== 'COMPLETED' ? (
-                      <Button size="sm" disabled={busy} onClick={() => void complete(workforceApi.completeHomesAssignment(orgId, r.id, 5))}>
+                    r.operationalAssignment.status !== 'COMPLETED' ? (
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void complete(workforceApi.completeFreshDelivery(orgId, r.id, r.estimatedKm ?? 1, true, 5))}
+                      >
                         Mark Complete
                       </Button>
                     ) : '—',
@@ -179,34 +176,67 @@ export default function IntegrationsPage({ orgId, isManager }: { orgId: number |
         </Card>
       ) : null}
 
-      {config?.sportsEnabled ? (
-        <Card>
-          <CardContent className="space-y-3 p-5">
-            <h2 className="text-base font-semibold">Mana Sports Staffing Assignments</h2>
-            <DataTable
-              rows={sportsAssignments}
-              getRowId={(r) => r.id}
-              emptyState="No Mana Sports assignments recorded."
-              columns={[
-                { key: 'sourceRefId', header: 'Event / Session Ref', cell: (r) => `#${r.sourceRefId}` },
-                { key: 'assignmentType', header: 'Role', cell: (r) => r.assignmentType ?? 'EVENT_STAFF' },
-                { key: 'employeeId', header: 'Staff', cell: (r) => `Emp #${r.employeeId}` },
-                { key: 'status', header: 'Status', cell: (r) => <Badge variant={r.status === 'COMPLETED' ? 'success' : 'warning'}>{r.status}</Badge> },
-                {
-                  key: 'action',
-                  header: 'Action',
-                  cell: (r) =>
-                    r.status !== 'COMPLETED' ? (
-                      <Button size="sm" disabled={busy} onClick={() => void complete(workforceApi.completeSportsAssignment(orgId, r.id, 5))}>
-                        Mark Complete
-                      </Button>
-                    ) : '—',
-                },
-              ]}
-            />
-          </CardContent>
-        </Card>
-      ) : null}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {config?.homesEnabled ? (
+          <Card>
+            <CardHeader><CardTitle>Mana Home Services Assignments</CardTitle></CardHeader>
+            <CardContent>
+              <DataTable
+                rows={homesAssignments}
+                getRowId={(r) => r.id}
+                emptyState="No Mana Home Services assignments recorded."
+                columns={[
+                  { key: 'sourceRefId', header: 'Booking', cell: (r) => <span className="font-mono-num text-xs">#{r.sourceRefId}</span> },
+                  { key: 'assignmentType', header: 'Type', cell: (r) => r.assignmentType ?? 'SERVICE_JOB' },
+                  { key: 'employeeId', header: 'Technician', cell: (r) => <span className="font-mono-num text-xs">Emp #{r.employeeId}</span> },
+                  { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
+                  {
+                    key: 'action',
+                    header: 'Action',
+                    align: 'right',
+                    cell: (r) =>
+                      r.status !== 'COMPLETED' ? (
+                        <Button size="sm" disabled={busy} onClick={() => void complete(workforceApi.completeHomesAssignment(orgId, r.id, 5))}>
+                          Complete
+                        </Button>
+                      ) : '—',
+                  },
+                ]}
+              />
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {config?.sportsEnabled ? (
+          <Card>
+            <CardHeader><CardTitle>Mana Sports Staffing Assignments</CardTitle></CardHeader>
+            <CardContent>
+              <DataTable
+                rows={sportsAssignments}
+                getRowId={(r) => r.id}
+                emptyState="No Mana Sports assignments recorded."
+                columns={[
+                  { key: 'sourceRefId', header: 'Event', cell: (r) => <span className="font-mono-num text-xs">#{r.sourceRefId}</span> },
+                  { key: 'assignmentType', header: 'Role', cell: (r) => r.assignmentType ?? 'EVENT_STAFF' },
+                  { key: 'employeeId', header: 'Staff', cell: (r) => <span className="font-mono-num text-xs">Emp #{r.employeeId}</span> },
+                  { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
+                  {
+                    key: 'action',
+                    header: 'Action',
+                    align: 'right',
+                    cell: (r) =>
+                      r.status !== 'COMPLETED' ? (
+                        <Button size="sm" disabled={busy} onClick={() => void complete(workforceApi.completeSportsAssignment(orgId, r.id, 5))}>
+                          Complete
+                        </Button>
+                      ) : '—',
+                  },
+                ]}
+              />
+            </CardContent>
+          </Card>
+        ) : null}
+      </div>
     </div>
   );
 }

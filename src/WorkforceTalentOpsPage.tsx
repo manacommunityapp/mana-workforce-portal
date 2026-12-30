@@ -6,28 +6,34 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  DataTable,
   EmptyState,
+  FormField,
   Input,
   NotificationBanner,
   PageHeader,
   Select,
   Spinner,
   StatCard,
+  Textarea,
 } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { BoxIcon, BriefcaseIcon, DownloadIcon, SchoolIcon, SupportIcon } from './components/Icons';
+import { StatusBadge } from './components/StatusBadge';
+import { UnderlineTabs, type UnderlineTabItem } from './components/UnderlineTabs';
 
 export type TalentOpsTab = 'assets' | 'helpdesk' | 'learning' | 'performance' | 'recruitment' | 'reports' | 'org-chart';
 
 type AnyRec = Record<string, unknown>;
 
-const TABS: Array<[TalentOpsTab, string]> = [
-  ['assets', 'Assets'],
-  ['helpdesk', 'Helpdesk & Notices'],
-  ['learning', 'Learning'],
-  ['performance', 'Performance'],
-  ['recruitment', 'Recruitment'],
-  ['reports', 'Reports'],
-  ['org-chart', 'Org Chart'],
+const TABS: readonly UnderlineTabItem<TalentOpsTab>[] = [
+  { id: 'assets', label: 'Assets' },
+  { id: 'helpdesk', label: 'Helpdesk & Notices' },
+  { id: 'learning', label: 'Learning' },
+  { id: 'performance', label: 'Performance' },
+  { id: 'recruitment', label: 'Recruitment' },
+  { id: 'reports', label: 'Reports' },
+  { id: 'org-chart', label: 'Org Chart' },
 ];
 
 function asList(value: unknown): AnyRec[] {
@@ -378,7 +384,7 @@ export default function WorkforceTalentOpsPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Talent, Workplace & Reports (Org #${orgId})`}
+        title="Talent, Workplace & Reports"
         description="Manage company assets, HR helpdesk & notices, training programs, appraisals, recruitment pipeline, CSV reports, and org chart."
       />
 
@@ -388,20 +394,34 @@ export default function WorkforceTalentOpsPage({
         </NotificationBanner>
       )}
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <StatCard label="Assets" value={assets.length} helper={`Assigned to me: ${myAssets.length}`} />
-        <StatCard label="Helpdesk & Notices" value={myTickets.length + announcements.length} helper={isManager ? `Open queue: ${openTickets.length}` : undefined} />
-        <StatCard label="Training Programs" value={programs.length} helper={`My enrollments: ${enrollments.length}`} />
-        <StatCard label="Job Postings & Reports" value={postings.length} helper={`Saved reports: ${reportConfigs.length}`} />
-      </div>
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Assets"
+          value={<span className="font-mono-num">{assets.length}</span>}
+          helper={`Assigned to me: ${myAssets.length}`}
+          icon={<BoxIcon size={18} />}
+        />
+        <StatCard
+          label="Helpdesk & Notices"
+          value={<span className="font-mono-num">{myTickets.length + announcements.length}</span>}
+          helper={isManager ? `Open queue: ${openTickets.length}` : 'My tickets & notices'}
+          icon={<SupportIcon size={18} />}
+        />
+        <StatCard
+          label="Training Programs"
+          value={<span className="font-mono-num">{programs.length}</span>}
+          helper={`My enrollments: ${enrollments.length}`}
+          icon={<SchoolIcon size={18} />}
+        />
+        <StatCard
+          label="Job Postings & Reports"
+          value={<span className="font-mono-num">{postings.length}</span>}
+          helper={`Saved reports: ${reportConfigs.length}`}
+          icon={<BriefcaseIcon size={18} />}
+        />
+      </section>
 
-      <div className="flex flex-wrap gap-2">
-        {TABS.map(([id, label]) => (
-          <Button key={id} variant={tab === id ? 'primary' : 'outline'} size="sm" onClick={() => setTab(id)}>
-            {label}
-          </Button>
-        ))}
-      </div>
+      <UnderlineTabs ariaLabel="Talent and workplace modules" tabs={TABS} value={tab} onChange={setTab} />
 
       {loading ? (
         <div className="grid min-h-40 place-items-center">
@@ -410,120 +430,215 @@ export default function WorkforceTalentOpsPage({
       ) : null}
 
       {!loading && tab === 'assets' && (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <CardHeader><CardTitle>Organisation Assets</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              {isManager ? (
-                <form onSubmit={createAsset} className="grid gap-2 sm:grid-cols-3">
-                  <Input placeholder="Asset name" value={assetName} onChange={(e) => setAssetName(e.target.value)} required />
-                  <Select value={assetType} onChange={(e) => setAssetType(e.target.value)}>
-                    <option value="LAPTOP">Laptop</option>
-                    <option value="MOBILE">Mobile</option>
-                    <option value="ACCESS_CARD">Access Card</option>
-                    <option value="UNIFORM">Uniform</option>
-                    <option value="EQUIPMENT">Equipment</option>
-                  </Select>
-                  <div className="flex gap-2">
-                    <Input placeholder="Code (optional)" value={assetCode} onChange={(e) => setAssetCode(e.target.value)} />
-                    <Button type="submit" disabled={busy}>Add</Button>
-                  </div>
+        <div className="grid gap-6 lg:grid-cols-3">
+          {isManager ? (
+            <Card className="h-fit">
+              <CardHeader><CardTitle>Add Organisation Asset</CardTitle></CardHeader>
+              <CardContent>
+                <form onSubmit={createAsset} className="space-y-3">
+                  <FormField label="Asset Name" htmlFor="asset-name" required>
+                    <Input id="asset-name" placeholder="MacBook Pro 14" value={assetName} onChange={(e) => setAssetName(e.target.value)} required />
+                  </FormField>
+                  <FormField label="Type" htmlFor="asset-type">
+                    <Select id="asset-type" value={assetType} onChange={(e) => setAssetType(e.target.value)}>
+                      <option value="LAPTOP">Laptop</option>
+                      <option value="MOBILE">Mobile</option>
+                      <option value="ACCESS_CARD">Access Card</option>
+                      <option value="UNIFORM">Uniform</option>
+                      <option value="EQUIPMENT">Equipment</option>
+                    </Select>
+                  </FormField>
+                  <FormField label="Asset Code" htmlFor="asset-code">
+                    <Input id="asset-code" className="font-mono-num" placeholder="AST-409 (optional)" value={assetCode} onChange={(e) => setAssetCode(e.target.value)} />
+                  </FormField>
+                  <Button type="submit" className="w-full" disabled={busy}>Add Asset</Button>
                 </form>
-              ) : null}
-              {assets.length === 0 ? (
-                <EmptyState title="No assets registered" description="IT devices, keys, and equipment appear here." />
-              ) : (
-                assets.map((asset, idx) => (
-                  <div key={String(asset.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                    <div>
-                      <p className="font-semibold">{textOf(asset, 'assetName', 'name')}</p>
-                      <p className="text-xs text-slate-500">{textOf(asset, 'assetType')} · {textOf(asset, 'assetCode', 'serialNumber')}</p>
-                    </div>
-                    <Badge variant={asset.status === 'AVAILABLE' ? 'success' : 'default'}>{textOf(asset, 'status')}</Badge>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          <div className={isManager ? 'space-y-4 lg:col-span-2' : 'space-y-4 lg:col-span-3'}>
+            <DataTable
+              rows={assets}
+              getRowId={(r, i) => String(r.id ?? i)}
+              emptyState="No assets registered yet. IT devices, keys, and equipment appear here."
+              columns={[
+                { key: 'code', header: 'Code', cell: (a) => <span className="font-mono-num text-xs text-[var(--muted-foreground)]">{textOf(a, 'assetCode', 'serialNumber')}</span> },
+                { key: 'name', header: 'Asset', cell: (a) => <span className="font-medium">{textOf(a, 'assetName', 'name')}</span> },
+                { key: 'type', header: 'Type', cell: (a) => textOf(a, 'assetType') },
+                { key: 'status', header: 'Status', cell: (a) => <StatusBadge status={textOf(a, 'status')} /> },
+              ]}
+            />
+
+            <Card>
+              <CardHeader><CardTitle>My Assigned Assets</CardTitle></CardHeader>
+              <CardContent className="divide-y divide-[var(--border)]">
+                {myAssets.length === 0 ? (
+                  <p className="py-2 text-sm text-[var(--muted-foreground)]">Equipment assigned to your employee profile appears here.</p>
+                ) : (
+                  myAssets.map((item, idx) => {
+                    const asset = (item.asset && typeof item.asset === 'object' ? item.asset : item) as AnyRec;
+                    return (
+                      <div key={String(item.id ?? idx)} className="flex items-center justify-between py-2.5 text-sm first:pt-0 last:pb-0">
+                        <div>
+                          <p className="font-medium text-[var(--foreground)]">{textOf(asset, 'assetName', 'name')}</p>
+                          <p className="font-mono-num text-xs text-[var(--muted-foreground)]">{textOf(item, 'assignedDate', 'conditionOnAssign')}</p>
+                        </div>
+                        <StatusBadge status={textOf(item, 'status')} />
+                      </div>
+                    );
+                  })
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {!loading && tab === 'helpdesk' && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle>Submit Support Ticket</CardTitle></CardHeader>
+            <CardContent className="space-y-5">
+              <form onSubmit={createTicket} className="space-y-3">
+                <FormField label="Category" htmlFor="ticket-cat">
+                  <Select id="ticket-cat" value={ticketCategory} onChange={(e) => setTicketCategory(e.target.value)}>
+                    <option value="HR_POLICY">HR Policy</option>
+                    <option value="PAYROLL">Payroll</option>
+                    <option value="IT_SUPPORT">IT Support</option>
+                    <option value="FACILITIES">Facilities</option>
+                  </Select>
+                </FormField>
+                <FormField label="Subject" htmlFor="ticket-subj" required>
+                  <Input id="ticket-subj" placeholder="Brief summary" value={ticketSubject} onChange={(e) => setTicketSubject(e.target.value)} required />
+                </FormField>
+                <FormField label="Description" htmlFor="ticket-desc" required>
+                  <Textarea id="ticket-desc" rows={3} placeholder="Describe your request" value={ticketDescription} onChange={(e) => setTicketDescription(e.target.value)} required />
+                </FormField>
+                <Button type="submit" disabled={busy}>Submit Ticket</Button>
+              </form>
+
+              <div className="space-y-2 border-t border-[var(--border)] pt-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">My Tickets</p>
+                {myTickets.length === 0 ? (
+                  <p className="text-sm text-[var(--muted-foreground)]">No tickets raised yet.</p>
+                ) : (
+                  <div className="divide-y divide-[var(--border)]">
+                    {myTickets.map((t, idx) => (
+                      <div key={String(t.id ?? idx)} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                        <div>
+                          <p className="font-medium text-[var(--foreground)]">{textOf(t, 'subject')}</p>
+                          <p className="font-mono-num text-xs text-[var(--muted-foreground)]">{textOf(t, 'ticketNumber')} · {textOf(t, 'category')}</p>
+                        </div>
+                        <StatusBadge status={textOf(t, 'status')} />
+                      </div>
+                    ))}
                   </div>
-                ))
-              )}
+                )}
+              </div>
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>My Assigned Assets</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              {myAssets.length === 0 ? (
-                <EmptyState title="No assets assigned" description="Equipment assigned to your employee profile appears here." />
+            <CardHeader><CardTitle>Workplace Announcements</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              {isManager ? (
+                <form onSubmit={createAnnouncement} className="space-y-3 border-b border-[var(--border)] pb-4">
+                  <FormField label="Announcement Title" htmlFor="notice-title" required>
+                    <Input id="notice-title" placeholder="Holiday Payroll Cutoff" value={noticeTitle} onChange={(e) => setNoticeTitle(e.target.value)} required />
+                  </FormField>
+                  <FormField label="Message to Staff" htmlFor="notice-body" required>
+                    <Textarea id="notice-body" rows={2} placeholder="Share update across the organisation…" value={noticeBody} onChange={(e) => setNoticeBody(e.target.value)} required />
+                  </FormField>
+                  <Button type="submit" disabled={busy}>Publish Announcement</Button>
+                </form>
+              ) : null}
+
+              {announcements.length === 0 ? (
+                <p className="text-sm text-[var(--muted-foreground)]">No active announcements right now.</p>
               ) : (
-                myAssets.map((item, idx) => {
-                  const asset = (item.asset && typeof item.asset === 'object' ? item.asset : item) as AnyRec;
-                  return (
-                    <div key={String(item.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                      <div>
-                        <p className="font-semibold">{textOf(asset, 'assetName', 'name')}</p>
-                        <p className="text-xs text-slate-500">{textOf(item, 'assignedDate', 'conditionOnAssign')}</p>
+                <div className="space-y-2.5">
+                  {announcements.map((a, idx) => (
+                    <div key={String(a.id ?? idx)} className="rounded-lg border border-[var(--border)] bg-[var(--muted)] p-3.5 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-semibold text-[var(--foreground)]">{textOf(a, 'title')}</p>
+                        <Badge variant="primary">{textOf(a, 'targetType')}</Badge>
                       </div>
-                      <Badge>{textOf(item, 'status')}</Badge>
+                      <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground)]">{textOf(a, 'body')}</p>
                     </div>
-                  );
-                })
+                  ))}
+                </div>
+              )}
+
+              {isManager && (
+                <div className="space-y-2 border-t border-[var(--border)] pt-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Open HR Queue ({openTickets.length})</p>
+                  {openTickets.length === 0 ? (
+                    <p className="text-sm text-[var(--muted-foreground)]">All team tickets resolved.</p>
+                  ) : (
+                    <div className="divide-y divide-[var(--border)]">
+                      {openTickets.map((t, idx) => (
+                        <div key={String(t.id ?? idx)} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                          <div>
+                            <p className="font-medium text-[var(--foreground)]">{textOf(t, 'subject')}</p>
+                            <p className="font-mono-num text-xs text-[var(--muted-foreground)]">{textOf(t, 'ticketNumber')} · {textOf(t, 'priority')}</p>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy || !t.id}
+                            onClick={() => void runAction('Ticket resolved.', () => api.post(`/v1/hr/operations/organizations/${orgId}/tickets/${String(t.id)}/resolve`, { resolution: 'Resolved via Workforce Portal' }))}
+                          >
+                            Resolve
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
             </CardContent>
           </Card>
         </div>
       )}
 
-      {!loading && tab === 'helpdesk' && (
-        <div className="grid gap-4 lg:grid-cols-2">
+      {!loading && tab === 'learning' && (
+        <div className="grid gap-6 lg:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle>HR Helpdesk Tickets</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Training Programs &amp; Certifications</CardTitle></CardHeader>
             <CardContent className="space-y-4">
-              <form onSubmit={createTicket} className="space-y-2">
-                <div className="grid gap-2 sm:grid-cols-3">
-                  <Select value={ticketCategory} onChange={(e) => setTicketCategory(e.target.value)}>
-                    <option value="HR_POLICY">HR Policy</option>
-                    <option value="PAYROLL">Payroll</option>
-                    <option value="IT_SUPPORT">IT Support</option>
-                    <option value="FACILITIES">Facilities</option>
+              {isManager ? (
+                <form onSubmit={createProgram} className="grid gap-2 sm:grid-cols-4 border-b border-[var(--border)] pb-4">
+                  <Input className="sm:col-span-2" aria-label="Program title" placeholder="Program title" value={programTitle} onChange={(e) => setProgramTitle(e.target.value)} required />
+                  <Select aria-label="Training type" value={programType} onChange={(e) => setProgramType(e.target.value)}>
+                    <option value="INTERNAL">Internal</option>
+                    <option value="EXTERNAL">External</option>
+                    <option value="COMPLIANCE">Compliance</option>
+                    <option value="SAFETY">Safety</option>
                   </Select>
-                  <Input className="sm:col-span-2" placeholder="Ticket subject" value={ticketSubject} onChange={(e) => setTicketSubject(e.target.value)} required />
-                </div>
-                <div className="flex gap-2">
-                  <Input placeholder="Describe your request" value={ticketDescription} onChange={(e) => setTicketDescription(e.target.value)} required />
-                  <Button type="submit" disabled={busy}>Submit</Button>
-                </div>
-              </form>
-
-              <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">My Tickets</p>
-                {myTickets.length === 0 ? (
-                  <p className="text-sm text-slate-500">No tickets raised yet.</p>
-                ) : (
-                  myTickets.map((t, idx) => (
-                    <div key={String(t.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+                  <div className="flex gap-2">
+                    <Input aria-label="Duration hours" type="number" min="1" placeholder="Hrs" value={programHours} onChange={(e) => setProgramHours(e.target.value)} />
+                    <Button type="submit" disabled={busy}>Create</Button>
+                  </div>
+                </form>
+              ) : null}
+              {programs.length === 0 ? (
+                <EmptyState title="No training programs yet" description="Mandatory and elective courses appear here." />
+              ) : (
+                <div className="grid gap-3">
+                  {programs.map((p, idx) => (
+                    <div key={String(p.id ?? idx)} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3.5 text-sm">
                       <div>
-                        <p className="font-semibold">{textOf(t, 'subject')}</p>
-                        <p className="text-xs text-slate-500">{textOf(t, 'ticketNumber')} · {textOf(t, 'category')}</p>
-                      </div>
-                      <Badge>{textOf(t, 'status')}</Badge>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {isManager && (
-                <div className="space-y-2 border-t pt-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Open Team Queue ({openTickets.length})</p>
-                  {openTickets.map((t, idx) => (
-                    <div key={String(t.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                      <div>
-                        <p className="font-semibold">{textOf(t, 'subject')}</p>
-                        <p className="text-xs text-slate-500">{textOf(t, 'ticketNumber')} · {textOf(t, 'priority')}</p>
+                        <p className="font-semibold text-[var(--foreground)]">{textOf(p, 'title')}</p>
+                        <p className="text-xs text-[var(--muted-foreground)]">{textOf(p, 'trainingType')} · <span className="font-mono-num">{textOf(p, 'durationHours')}h</span></p>
                       </div>
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={busy || !t.id}
-                        onClick={() => void runAction('Ticket resolved.', () => api.post(`/v1/hr/operations/organizations/${orgId}/tickets/${String(t.id)}/resolve`, { resolution: 'Resolved via Workforce Portal' }))}
+                        disabled={busy || !myEmployeeId || !p.id}
+                        onClick={() => void runAction('Enrolled in training program.', () => api.post(`/v1/hr/learning/organizations/${orgId}/programs/${String(p.id)}/enroll?employeeId=${myEmployeeId}`))}
                       >
-                        Resolve
+                        Enroll
                       </Button>
                     </div>
                   ))}
@@ -533,101 +648,28 @@ export default function WorkforceTalentOpsPage({
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Workplace Announcements</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              {isManager ? (
-                <form onSubmit={createAnnouncement} className="space-y-2">
-                  <Input placeholder="Announcement title" value={noticeTitle} onChange={(e) => setNoticeTitle(e.target.value)} required />
-                  <div className="flex gap-2">
-                    <Input placeholder="Message to staff" value={noticeBody} onChange={(e) => setNoticeBody(e.target.value)} required />
-                    <Button type="submit" disabled={busy}>Publish</Button>
-                  </div>
-                </form>
-              ) : null}
-              {announcements.length === 0 ? (
-                <EmptyState title="No active announcements" description="Company-wide notices and updates appear here." />
-              ) : (
-                announcements.map((a, idx) => (
-                  <div key={String(a.id ?? idx)} className="rounded-lg border p-3 text-sm">
-                    <div className="flex items-center justify-between">
-                      <p className="font-semibold">{textOf(a, 'title')}</p>
-                      <Badge>{textOf(a, 'targetType')}</Badge>
-                    </div>
-                    <p className="mt-1 text-slate-600">{textOf(a, 'body')}</p>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {!loading && tab === 'learning' && (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <CardHeader><CardTitle>Training Programs</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              {isManager ? (
-                <form onSubmit={createProgram} className="grid gap-2 sm:grid-cols-3">
-                  <Input placeholder="Program title" value={programTitle} onChange={(e) => setProgramTitle(e.target.value)} required />
-                  <Select value={programType} onChange={(e) => setProgramType(e.target.value)}>
-                    <option value="INTERNAL">Internal</option>
-                    <option value="EXTERNAL">External</option>
-                    <option value="COMPLIANCE">Compliance</option>
-                    <option value="SAFETY">Safety</option>
-                  </Select>
-                  <div className="flex gap-2">
-                    <Input type="number" min="1" placeholder="Hours" value={programHours} onChange={(e) => setProgramHours(e.target.value)} />
-                    <Button type="submit" disabled={busy}>Create</Button>
-                  </div>
-                </form>
-              ) : null}
-              {programs.length === 0 ? (
-                <EmptyState title="No training programs yet" description="Mandatory and elective courses appear here." />
-              ) : (
-                programs.map((p, idx) => (
-                  <div key={String(p.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                    <div>
-                      <p className="font-semibold">{textOf(p, 'title')}</p>
-                      <p className="text-xs text-slate-500">{textOf(p, 'trainingType')} · {textOf(p, 'durationHours')}h</p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy || !myEmployeeId || !p.id}
-                      onClick={() => void runAction('Enrolled in training program.', () => api.post(`/v1/hr/learning/organizations/${orgId}/programs/${String(p.id)}/enroll?employeeId=${myEmployeeId}`))}
-                    >
-                      Enroll
-                    </Button>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader><CardTitle>My Enrollments & Certifications</CardTitle></CardHeader>
+            <CardHeader><CardTitle>My Enrollments &amp; Certifications</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               {enrollments.length === 0 && certifications.length === 0 ? (
                 <EmptyState title="No enrollments or certificates" description="Enroll in a program to start tracking completion." />
               ) : (
-                <>
+                <div className="divide-y divide-[var(--border)]">
                   {enrollments.map((en, idx) => {
                     const prog = (en.program && typeof en.program === 'object' ? en.program : en) as AnyRec;
                     return (
-                      <div key={String(en.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                        <span>{textOf(prog, 'title')}</span>
-                        <Badge>{textOf(en, 'status')}</Badge>
+                      <div key={String(en.id ?? idx)} className="flex items-center justify-between py-2.5 text-sm first:pt-0 last:pb-0">
+                        <span className="font-medium text-[var(--foreground)]">{textOf(prog, 'title')}</span>
+                        <StatusBadge status={textOf(en, 'status')} />
                       </div>
                     );
                   })}
                   {certifications.map((cert, idx) => (
-                    <div key={`c-${String(cert.id ?? idx)}`} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                      <span>{textOf(cert, 'certificationName', 'name')}</span>
-                      <Badge variant="success">Verified</Badge>
+                    <div key={`c-${String(cert.id ?? idx)}`} className="flex items-center justify-between py-2.5 text-sm first:pt-0 last:pb-0">
+                      <span className="font-medium text-[var(--foreground)]">{textOf(cert, 'certificationName', 'name')}</span>
+                      <StatusBadge status="CERTIFIED" label="Verified" />
                     </div>
                   ))}
-                </>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -635,66 +677,70 @@ export default function WorkforceTalentOpsPage({
       )}
 
       {!loading && tab === 'performance' && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader><CardTitle>Appraisal Cycles</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-4">
               {isHr ? (
-                <form onSubmit={createCycle} className="space-y-2">
-                  <Input placeholder="Cycle name (e.g. FY26 Annual Review)" value={cycleName} onChange={(e) => setCycleName(e.target.value)} required />
+                <form onSubmit={createCycle} className="space-y-2 border-b border-[var(--border)] pb-4">
+                  <Input aria-label="Cycle name" placeholder="Cycle name (e.g. FY26 Annual Review)" value={cycleName} onChange={(e) => setCycleName(e.target.value)} required />
                   <div className="grid gap-2 sm:grid-cols-3">
-                    <Input type="date" value={cycleStart} onChange={(e) => setCycleStart(e.target.value)} required />
-                    <Input type="date" value={cycleEnd} onChange={(e) => setCycleEnd(e.target.value)} required />
-                    <Button type="submit" disabled={busy}>Create</Button>
+                    <Input aria-label="Period start" type="date" value={cycleStart} onChange={(e) => setCycleStart(e.target.value)} required />
+                    <Input aria-label="Period end" type="date" value={cycleEnd} onChange={(e) => setCycleEnd(e.target.value)} required />
+                    <Button type="submit" disabled={busy}>Create Cycle</Button>
                   </div>
                 </form>
               ) : null}
               {cycles.length === 0 ? (
                 <EmptyState title="No appraisal cycles" description="Performance review cycles will appear here." />
               ) : (
-                cycles.map((c, idx) => (
-                  <div key={String(c.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                    <div>
-                      <p className="font-semibold">{textOf(c, 'name')}</p>
-                      <p className="text-xs text-slate-500">{textOf(c, 'periodStart')} to {textOf(c, 'periodEnd')}</p>
+                <div className="space-y-2.5">
+                  {cycles.map((c, idx) => (
+                    <div key={String(c.id ?? idx)} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3.5 text-sm">
+                      <div>
+                        <p className="font-semibold text-[var(--foreground)]">{textOf(c, 'name')}</p>
+                        <p className="font-mono-num text-xs text-[var(--muted-foreground)]">{textOf(c, 'periodStart')} → {textOf(c, 'periodEnd')}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <StatusBadge status={textOf(c, 'status')} />
+                        {isHr && c.status === 'DRAFT' && c.id ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void runAction('Appraisal cycle activated.', () => api.patch(`/v1/hr/performance/organizations/${orgId}/cycles/${String(c.id)}/activate`))}
+                          >
+                            Activate
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant={c.status === 'ACTIVE' ? 'success' : 'default'}>{textOf(c, 'status')}</Badge>
-                      {isHr && c.status === 'DRAFT' && c.id ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => void runAction('Appraisal cycle activated.', () => api.patch(`/v1/hr/performance/organizations/${orgId}/cycles/${String(c.id)}/activate`))}
-                        >
-                          Activate
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader><CardTitle>My Goals</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-4">
               {myEmployeeId ? (
                 <form onSubmit={createGoal} className="flex gap-2">
-                  <Input placeholder="New goal title" value={goalTitle} onChange={(e) => setGoalTitle(e.target.value)} required />
-                  <Button type="submit" disabled={busy}>Add</Button>
+                  <Input aria-label="New goal title" placeholder="New goal title" value={goalTitle} onChange={(e) => setGoalTitle(e.target.value)} required />
+                  <Button type="submit" disabled={busy}>Add Goal</Button>
                 </form>
               ) : null}
               {goals.length === 0 ? (
                 <EmptyState title="No goals yet" description="Add quarterly objectives to track progress." />
               ) : (
-                goals.map((g, idx) => (
-                  <div key={String(g.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                    <span>{textOf(g, 'title', 'name')}</span>
-                    <Badge>{textOf(g, 'achievementPercent', 'progress')}%</Badge>
-                  </div>
-                ))
+                <div className="divide-y divide-[var(--border)]">
+                  {goals.map((g, idx) => (
+                    <div key={String(g.id ?? idx)} className="flex items-center justify-between py-2.5 text-sm first:pt-0 last:pb-0">
+                      <span className="font-medium text-[var(--foreground)]">{textOf(g, 'title', 'name')}</span>
+                      <Badge variant="primary" className="font-mono-num">{textOf(g, 'achievementPercent', 'progress')}%</Badge>
+                    </div>
+                  ))}
+                </div>
               )}
             </CardContent>
           </Card>
@@ -702,16 +748,16 @@ export default function WorkforceTalentOpsPage({
       )}
 
       {!loading && tab === 'recruitment' && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle>Job Postings</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
+            <CardHeader><CardTitle>Active Job Postings</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
               {isManager ? (
-                <form onSubmit={createPosting} className="grid gap-2 sm:grid-cols-3">
-                  <Input placeholder="Role title" value={postingTitle} onChange={(e) => setPostingTitle(e.target.value)} required />
-                  <Input placeholder="Location" value={postingLocation} onChange={(e) => setPostingLocation(e.target.value)} />
+                <form onSubmit={createPosting} className="grid gap-2 sm:grid-cols-3 border-b border-[var(--border)] pb-4">
+                  <Input aria-label="Role title" placeholder="Role title" value={postingTitle} onChange={(e) => setPostingTitle(e.target.value)} required />
+                  <Input aria-label="Location" placeholder="Location" value={postingLocation} onChange={(e) => setPostingLocation(e.target.value)} />
                   <div className="flex gap-2">
-                    <Input type="number" min="1" value={postingOpenings} onChange={(e) => setPostingOpenings(e.target.value)} />
+                    <Input aria-label="Openings" type="number" min="1" value={postingOpenings} onChange={(e) => setPostingOpenings(e.target.value)} />
                     <Button type="submit" disabled={busy}>Post</Button>
                   </div>
                 </form>
@@ -719,53 +765,62 @@ export default function WorkforceTalentOpsPage({
               {postings.length === 0 ? (
                 <EmptyState title="No job postings" description="Open hiring requisitions appear here." />
               ) : (
-                postings.map((p, idx) => {
-                  const pid = typeof p.id === 'number' ? p.id : null;
-                  const active = pid !== null && pid === selectedPostingId;
-                  return (
-                    <div
-                      key={String(p.id ?? idx)}
-                      className={`flex cursor-pointer items-center justify-between rounded-lg border p-3 text-sm ${active ? 'border-slate-900 bg-slate-50' : ''}`}
-                      onClick={() => { if (isManager && pid) setSelectedPostingId(pid); }}
-                    >
-                      <div>
-                        <p className="font-semibold">{textOf(p, 'title')}</p>
-                        <p className="text-xs text-slate-500">{textOf(p, 'location')} · Openings: {textOf(p, 'openings')}</p>
-                      </div>
-                      <Badge variant={p.status === 'OPEN' ? 'success' : 'default'}>{textOf(p, 'status')}</Badge>
-                    </div>
-                  );
-                })
+                <div className="space-y-2.5">
+                  {postings.map((p, idx) => {
+                    const pid = typeof p.id === 'number' ? p.id : null;
+                    const active = pid !== null && pid === selectedPostingId;
+                    return (
+                      <button
+                        key={String(p.id ?? idx)}
+                        type="button"
+                        onClick={() => { if (isManager && pid) setSelectedPostingId(pid); }}
+                        className={
+                          active
+                            ? 'flex w-full items-center justify-between rounded-lg border border-[var(--primary)] bg-[var(--mana-accent-soft)] p-3.5 text-left text-sm transition-colors'
+                            : 'flex w-full items-center justify-between rounded-lg border border-[var(--border)] p-3.5 text-left text-sm transition-colors hover:bg-[var(--muted)]'
+                        }
+                      >
+                        <div>
+                          <p className="font-semibold text-[var(--foreground)]">{textOf(p, 'title')}</p>
+                          <p className="text-xs text-[var(--muted-foreground)]">{textOf(p, 'location')} · Openings: <span className="font-mono-num">{textOf(p, 'openings')}</span></p>
+                        </div>
+                        <StatusBadge status={textOf(p, 'status')} />
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Applicants Pipeline</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
+            <CardHeader><CardTitle>Applicant Pipeline</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
               {!isManager ? (
                 <EmptyState title="Manager access required" description="Applicant screening is visible to HR and hiring managers." />
               ) : !selectedPostingId ? (
                 <EmptyState title="Select a job posting" description="Click any posting on the left to inspect or add applicants." />
               ) : (
                 <>
-                  <form onSubmit={addApplicant} className="grid gap-2 sm:grid-cols-3">
-                    <Input placeholder="Candidate name" value={applicantName} onChange={(e) => setApplicantName(e.target.value)} required />
-                    <Input type="email" placeholder="Email" value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} required />
+                  <form onSubmit={addApplicant} className="grid gap-2 sm:grid-cols-3 border-b border-[var(--border)] pb-4">
+                    <Input aria-label="Candidate name" placeholder="Candidate name" value={applicantName} onChange={(e) => setApplicantName(e.target.value)} required />
+                    <Input aria-label="Candidate email" type="email" placeholder="Email" value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} required />
                     <Button type="submit" disabled={busy}>Add Applicant</Button>
                   </form>
                   {applicants.length === 0 ? (
-                    <p className="text-sm text-slate-500">No applicants for this posting yet.</p>
+                    <p className="text-sm text-[var(--muted-foreground)]">No applicants for this posting yet.</p>
                   ) : (
-                    applicants.map((ap, idx) => (
-                      <div key={String(ap.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                        <div>
-                          <p className="font-semibold">{textOf(ap, 'fullName', 'name')}</p>
-                          <p className="text-xs text-slate-500">{textOf(ap, 'email')}</p>
+                    <div className="divide-y divide-[var(--border)]">
+                      {applicants.map((ap, idx) => (
+                        <div key={String(ap.id ?? idx)} className="flex items-center justify-between py-2.5 text-sm first:pt-0 last:pb-0">
+                          <div>
+                            <p className="font-medium text-[var(--foreground)]">{textOf(ap, 'fullName', 'name')}</p>
+                            <p className="text-xs text-[var(--muted-foreground)]">{textOf(ap, 'email')}</p>
+                          </div>
+                          <StatusBadge status={textOf(ap, 'status')} />
                         </div>
-                        <Badge>{textOf(ap, 'status')}</Badge>
-                      </div>
-                    ))
+                      ))}
+                    </div>
                   )}
                 </>
               )}
@@ -775,14 +830,14 @@ export default function WorkforceTalentOpsPage({
       )}
 
       {!loading && tab === 'reports' && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader><CardTitle>Saved Report Configurations</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-4">
               {isManager ? (
                 <form onSubmit={saveReportConfig} className="flex flex-wrap gap-2">
-                  <Input className="flex-1" placeholder="Report name" value={reportName} onChange={(e) => setReportName(e.target.value)} required />
-                  <Select value={reportType} onChange={(e) => setReportType(e.target.value)}>
+                  <Input className="flex-1" aria-label="Report name" placeholder="Report name" value={reportName} onChange={(e) => setReportName(e.target.value)} required />
+                  <Select aria-label="Report type" className="w-36" value={reportType} onChange={(e) => setReportType(e.target.value)}>
                     <option value="HEADCOUNT">Headcount</option>
                     <option value="ATTRITION">Attrition</option>
                     <option value="CUSTOM">Custom</option>
@@ -793,31 +848,34 @@ export default function WorkforceTalentOpsPage({
               {reportConfigs.length === 0 ? (
                 <EmptyState title="No saved reports" description="Save recurring HR report definitions here." />
               ) : (
-                reportConfigs.map((cfg, idx) => (
-                  <div key={String(cfg.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                    <div>
-                      <p className="font-semibold">{textOf(cfg, 'name')}</p>
-                      <p className="text-xs text-slate-500">{textOf(cfg, 'reportType')}</p>
-                    </div>
-                    {isManager ? (
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void handleExportCsv(textOf(cfg, 'reportType'))}>
-                          Export CSV
-                        </Button>
-                        {cfg.id ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => void runAction('Report deleted.', () => api.delete(`/v1/hr/reports/organizations/${orgId}/configs/${String(cfg.id)}`))}
-                          >
-                            Delete
-                          </Button>
-                        ) : null}
+                <div className="divide-y divide-[var(--border)]">
+                  {reportConfigs.map((cfg, idx) => (
+                    <div key={String(cfg.id ?? idx)} className="flex items-center justify-between gap-2 py-2.5 text-sm first:pt-0 last:pb-0">
+                      <div>
+                        <p className="font-semibold text-[var(--foreground)]">{textOf(cfg, 'name')}</p>
+                        <p className="text-xs text-[var(--muted-foreground)]">{textOf(cfg, 'reportType')}</p>
                       </div>
-                    ) : null}
-                  </div>
-                ))
+                      {isManager ? (
+                        <div className="flex gap-2">
+                          <Button size="sm" variant="outline" leftIcon={<DownloadIcon size={14} />} disabled={busy} onClick={() => void handleExportCsv(textOf(cfg, 'reportType'))}>
+                            Export CSV
+                          </Button>
+                          {cfg.id ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-[var(--destructive)]"
+                              disabled={busy}
+                              onClick={() => void runAction('Report deleted.', () => api.delete(`/v1/hr/reports/organizations/${orgId}/configs/${String(cfg.id)}`))}
+                            >
+                              Delete
+                            </Button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
               )}
             </CardContent>
           </Card>
@@ -828,9 +886,9 @@ export default function WorkforceTalentOpsPage({
               {!isManager ? (
                 <EmptyState title="Manager access required" description="CSV report downloads require HR or manager access." />
               ) : (
-                <div className="flex flex-wrap gap-2">
-                  <Button disabled={busy} onClick={() => void handleExportCsv('HEADCOUNT')}>Download Headcount CSV</Button>
-                  <Button variant="outline" disabled={busy} onClick={() => void handleExportCsv('ATTRITION')}>Download Attrition CSV</Button>
+                <div className="flex flex-wrap gap-2.5">
+                  <Button leftIcon={<DownloadIcon size={15} />} disabled={busy} onClick={() => void handleExportCsv('HEADCOUNT')}>Download Headcount CSV</Button>
+                  <Button variant="outline" leftIcon={<DownloadIcon size={15} />} disabled={busy} onClick={() => void handleExportCsv('ATTRITION')}>Download Attrition CSV</Button>
                 </div>
               )}
             </CardContent>
@@ -839,17 +897,17 @@ export default function WorkforceTalentOpsPage({
       )}
 
       {!loading && tab === 'org-chart' && (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid gap-6 lg:grid-cols-3">
           <Card>
             <CardHeader><CardTitle>Departments ({departments.length})</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="divide-y divide-[var(--border)]">
               {departments.length === 0 ? (
-                <p className="text-sm text-slate-500">No departments configured.</p>
+                <p className="py-2 text-sm text-[var(--muted-foreground)]">No departments configured.</p>
               ) : (
                 departments.map((d, idx) => (
-                  <div key={String(d.id ?? idx)} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
-                    <span className="font-medium">{textOf(d, 'departmentName', 'name')}</span>
-                    <Badge>{textOf(d, 'departmentCode')}</Badge>
+                  <div key={String(d.id ?? idx)} className="flex items-center justify-between py-2.5 text-sm first:pt-0 last:pb-0">
+                    <span className="font-medium text-[var(--foreground)]">{textOf(d, 'departmentName', 'name')}</span>
+                    <Badge className="font-mono-num">{textOf(d, 'departmentCode')}</Badge>
                   </div>
                 ))
               )}
@@ -858,14 +916,14 @@ export default function WorkforceTalentOpsPage({
 
           <Card>
             <CardHeader><CardTitle>Branches ({branches.length})</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="divide-y divide-[var(--border)]">
               {branches.length === 0 ? (
-                <p className="text-sm text-slate-500">No branches configured.</p>
+                <p className="py-2 text-sm text-[var(--muted-foreground)]">No branches configured.</p>
               ) : (
                 branches.map((b, idx) => (
-                  <div key={String(b.id ?? idx)} className="rounded-lg border p-2.5 text-sm">
-                    <p className="font-medium">{textOf(b, 'branchName', 'name')}</p>
-                    <p className="text-xs text-slate-500">{textOf(b, 'city')} · {textOf(b, 'branchCode')}</p>
+                  <div key={String(b.id ?? idx)} className="py-2.5 text-sm first:pt-0 last:pb-0">
+                    <p className="font-medium text-[var(--foreground)]">{textOf(b, 'branchName', 'name')}</p>
+                    <p className="text-xs text-[var(--muted-foreground)]">{textOf(b, 'city')} · <span className="font-mono-num">{textOf(b, 'branchCode')}</span></p>
                   </div>
                 ))
               )}
@@ -874,17 +932,17 @@ export default function WorkforceTalentOpsPage({
 
           <Card>
             <CardHeader><CardTitle>Reporting Hierarchy ({hierarchy.length})</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="divide-y divide-[var(--border)]">
               {hierarchy.length === 0 ? (
-                <p className="text-sm text-slate-500">No reporting nodes returned.</p>
+                <p className="py-2 text-sm text-[var(--muted-foreground)]">No reporting nodes returned.</p>
               ) : (
                 hierarchy.slice(0, 30).map((node, idx) => (
-                  <div key={String(node.id ?? idx)} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
+                  <div key={String(node.id ?? idx)} className="flex items-center justify-between py-2.5 text-sm first:pt-0 last:pb-0">
                     <div>
-                      <p className="font-medium">{fullNameOf(node)}</p>
-                      <p className="text-xs text-slate-500">{textOf(node, 'designation', 'designationName', 'role')}</p>
+                      <p className="font-medium text-[var(--foreground)]">{fullNameOf(node)}</p>
+                      <p className="text-xs text-[var(--muted-foreground)]">{textOf(node, 'designation', 'designationName', 'role')}</p>
                     </div>
-                    <Badge>{textOf(node, 'employmentStatus', 'status')}</Badge>
+                    <StatusBadge status={textOf(node, 'employmentStatus', 'status')} />
                   </div>
                 ))
               )}

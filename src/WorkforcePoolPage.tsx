@@ -1,12 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { MwPoolApplication, MwPoolListing } from '@manacommunityapp/types';
-import { Badge, Button, Card, CardContent, DataTable, FormField, Input, Modal, NotificationBanner, PageHeader, Select, Textarea } from '@manacommunityapp/ui-kit';
+import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, FormField, Input, Modal, NotificationBanner, PageHeader, Select, Textarea } from '@manacommunityapp/ui-kit';
 import { workforceApi } from './lib/api';
 import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 import { NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { StatusBadge } from './components/StatusBadge';
+import { UnderlineTabs, type UnderlineTabItem } from './components/UnderlineTabs';
+
+type PoolTab = 'browse' | 'org' | 'post';
 
 export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number | null; isManager: boolean }) {
-  const [tab, setTab] = useState<'browse' | 'org' | 'post'>('browse');
+  const [tab, setTab] = useState<PoolTab>('browse');
   const [openShifts, setOpenShifts] = useState<MwPoolListing[]>([]);
   const [myApps, setMyApps] = useState<MwPoolApplication[]>([]);
   const [orgListings, setOrgListings] = useState<MwPoolListing[]>([]);
@@ -45,7 +49,10 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
   async function openApplicants(listing: MwPoolListing) {
     if (!orgId) return;
     setSelectedListing(listing);
-    const apps = await workforceApi.getPoolListingApplications(orgId, listing.id).catch((cause: unknown) => { setMessage({ kind: 'error', text: cause instanceof Error ? cause.message : 'Could not load the applicants.' }); return []; });
+    const apps = await workforceApi.getPoolListingApplications(orgId, listing.id).catch((cause: unknown) => {
+      setMessage({ kind: 'error', text: cause instanceof Error ? cause.message : 'Could not load the applicants.' });
+      return [];
+    });
     setApplicants(apps);
   }
 
@@ -122,17 +129,19 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
     }
   }
 
+  const tabs: UnderlineTabItem<PoolTab>[] = [
+    { id: 'browse', label: 'Browse Open Shifts', badge: openShifts.length },
+    ...(orgId ? [{ id: 'org' as const, label: 'Organisation Shifts', badge: orgListings.length }] : []),
+    ...(orgId && isManager ? [{ id: 'post' as const, label: 'Post Shift' }] : []),
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader title="Workforce Pool" description="Cross-community shift marketplace, temporary staffing, and worker consent contracts." />
-      {message ? <NotificationBanner variant={message.kind}>{message.text}</NotificationBanner> : null}
+      {message ? <NotificationBanner variant={message.kind} onDismiss={() => setMessage(null)}>{message.text}</NotificationBanner> : null}
       {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void refresh()} />}
 
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant={tab === 'browse' ? 'primary' : 'outline'} onClick={() => setTab('browse')}>Browse Open Shifts</Button>
-        {orgId ? <Button size="sm" variant={tab === 'org' ? 'primary' : 'outline'} onClick={() => setTab('org')}>Organisation Shifts</Button> : null}
-        {orgId && isManager ? <Button size="sm" variant={tab === 'post' ? 'primary' : 'outline'} onClick={() => setTab('post')}>Post Shift</Button> : null}
-      </div>
+      <UnderlineTabs ariaLabel="Workforce pool views" tabs={tabs} value={tab} onChange={setTab} />
 
       {tab === 'browse' ? (
         <div className="space-y-6">
@@ -142,36 +151,59 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
             getRowId={(r) => r.id}
             emptyState="No open shifts available."
             columns={[
-              { key: 'title', header: 'Shift' },
-              { key: 'shiftDate', header: 'Date' },
-              { key: 'time', header: 'Time', cell: (r) => `${r.shiftStart}–${r.shiftEnd}` },
-              { key: 'payRate', header: 'Pay', cell: (r) => (r.payRate ? `₹${r.payRate} (${r.payType})` : '—') },
-              { key: 'slots', header: 'Filled', cell: (r) => `${r.acceptedCount}/${r.maxWorkers}` },
+              {
+                key: 'title',
+                header: 'Shift',
+                cell: (r) => (
+                  <div>
+                    <p className="font-medium text-[var(--foreground)]">{r.title}</p>
+                    {r.location ? <p className="text-xs text-[var(--muted-foreground)]">{r.location}</p> : null}
+                  </div>
+                ),
+              },
+              {
+                key: 'time',
+                header: 'Date & Time',
+                cell: (r) => <span className="font-mono-num text-xs text-[var(--muted-foreground)]">{r.shiftDate} · {r.shiftStart}–{r.shiftEnd}</span>,
+              },
+              {
+                key: 'payRate',
+                header: 'Pay',
+                cell: (r) => <span className="font-mono-num text-xs font-semibold">{r.payRate ? `₹${r.payRate} (${r.payType})` : '—'}</span>,
+              },
+              {
+                key: 'slots',
+                header: 'Filled',
+                cell: (r) => <span className="font-mono-num text-xs">{r.acceptedCount} / {r.maxWorkers}</span>,
+              },
               {
                 key: 'action',
                 header: 'Action',
+                align: 'right',
                 cell: (r) =>
                   appliedIds.has(r.id) ? (
-                    <Badge variant="success">Applied</Badge>
+                    <StatusBadge status="APPLIED" label="Applied" />
                   ) : (
                     <Button size="sm" disabled={busy} onClick={() => void runAction(() => workforceApi.applyToPoolListing(r.id))}>Apply</Button>
                   ),
               },
             ]}
           />
+
           <Card>
-            <CardContent className="space-y-3 p-5">
-              <h2 className="text-base font-semibold">My Pool Applications</h2>
+            <CardHeader><CardTitle>My Pool Applications</CardTitle></CardHeader>
+            <CardContent>
               <DataTable
                 rows={myApps}
                 getRowId={(r) => r.id}
                 emptyState="No pool applications yet."
                 columns={[
-                  { key: 'listingId', header: 'Listing', cell: (r) => `#${r.listingId}` },
-                  { key: 'status', header: 'Status', cell: (r) => <Badge variant={r.status === 'ACCEPTED' ? 'success' : r.status === 'REJECTED' ? 'danger' : 'warning'}>{r.status}</Badge> },
+                  { key: 'listingId', header: 'Listing', cell: (r) => <span className="font-mono-num font-medium">#{r.listingId}</span> },
+                  { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
                   {
                     key: 'consent',
                     header: 'Contract',
+                    align: 'right',
                     cell: (r) =>
                       r.status === 'ACCEPTED' ? (
                         <Button size="sm" disabled={busy} onClick={() => void handleConsent(r.id)}>Consent to Contract</Button>
@@ -191,18 +223,19 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
           getRowId={(r) => r.id}
           emptyState="No organisation pool shifts posted."
           columns={[
-            { key: 'title', header: 'Title' },
-            { key: 'shiftDate', header: 'Date' },
-            { key: 'slots', header: 'Workers', cell: (r) => `${r.acceptedCount}/${r.maxWorkers}` },
-            { key: 'status', header: 'Status', cell: (r) => <Badge variant={r.status === 'OPEN' ? 'success' : 'default'}>{r.status}</Badge> },
+            { key: 'title', header: 'Shift', cell: (r) => <span className="font-medium">{r.title}</span> },
+            { key: 'shiftDate', header: 'Date', cell: (r) => <span className="font-mono-num text-xs">{r.shiftDate}</span> },
+            { key: 'slots', header: 'Workers', cell: (r) => <span className="font-mono-num text-xs">{r.acceptedCount} / {r.maxWorkers}</span> },
+            { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
             {
               key: 'actions',
-              header: 'Manage',
+              header: 'Actions',
+              align: 'right',
               cell: (r) => (
-                <div className="flex gap-2">
+                <div className="flex justify-end gap-2">
                   <Button size="sm" variant="outline" onClick={() => void openApplicants(r)}>Applicants</Button>
                   {isManager && r.status !== 'CLOSED' ? (
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction(() => workforceApi.closePoolListing(orgId!, r.id))}>Close</Button>
+                    <Button size="sm" variant="outline" className="text-[var(--destructive)]" disabled={busy} onClick={() => void runAction(() => workforceApi.closePoolListing(orgId!, r.id))}>Close</Button>
                   ) : null}
                 </div>
               ),
@@ -212,15 +245,19 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
       ) : null}
 
       {tab === 'post' ? (
-        <Card>
-          <CardContent className="p-5">
+        <Card className="max-w-2xl">
+          <CardHeader><CardTitle>Post Shift to Workforce Pool</CardTitle></CardHeader>
+          <CardContent>
             <form className="space-y-4" onSubmit={handleCreateShift}>
               <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label="Shift Title" htmlFor="pool-title" required>
-                  <Input id="pool-title" value={form.title} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} required />
+                <FormField label="Shift Title" htmlFor="pool-title" className="sm:col-span-2" required>
+                  <Input id="pool-title" placeholder="e.g., Afternoon Dispatch Assistant" value={form.title} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} required />
                 </FormField>
                 <FormField label="Shift Date" htmlFor="pool-date" required>
                   <Input id="pool-date" type="date" value={form.shiftDate} onChange={(e) => setForm((p) => ({ ...p, shiftDate: e.target.value }))} required />
+                </FormField>
+                <FormField label="Max Workers" htmlFor="pool-workers" required>
+                  <Input id="pool-workers" type="number" min="1" value={form.maxWorkers} onChange={(e) => setForm((p) => ({ ...p, maxWorkers: e.target.value }))} required />
                 </FormField>
                 <FormField label="Start Time" htmlFor="pool-start" required>
                   <Input id="pool-start" type="time" value={form.shiftStart} onChange={(e) => setForm((p) => ({ ...p, shiftStart: e.target.value }))} required />
@@ -229,7 +266,7 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
                   <Input id="pool-end" type="time" value={form.shiftEnd} onChange={(e) => setForm((p) => ({ ...p, shiftEnd: e.target.value }))} required />
                 </FormField>
                 <FormField label="Pay Rate (₹)" htmlFor="pool-pay">
-                  <Input id="pool-pay" type="number" min="1" step="0.01" value={form.payRate} onChange={(e) => setForm((p) => ({ ...p, payRate: e.target.value }))} />
+                  <Input id="pool-pay" type="number" min="1" step="0.01" className="font-mono-num" value={form.payRate} onChange={(e) => setForm((p) => ({ ...p, payRate: e.target.value }))} />
                 </FormField>
                 <FormField label="Pay Type" htmlFor="pool-pay-type">
                   <Select id="pool-pay-type" value={form.payType} onChange={(e) => setForm((p) => ({ ...p, payType: e.target.value }))}>
@@ -238,17 +275,19 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
                     <option value="FIXED">Fixed</option>
                   </Select>
                 </FormField>
-                <FormField label="Max Workers" htmlFor="pool-workers" required>
-                  <Input id="pool-workers" type="number" min="1" value={form.maxWorkers} onChange={(e) => setForm((p) => ({ ...p, maxWorkers: e.target.value }))} required />
-                </FormField>
-                <FormField label="Location" htmlFor="pool-loc">
-                  <Input id="pool-loc" value={form.location} onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))} />
+                <FormField label="Location" htmlFor="pool-loc" className="sm:col-span-2">
+                  <Input id="pool-loc" placeholder="e.g., Central Depot" value={form.location} onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))} />
                 </FormField>
               </div>
+              <FormField label="Required Skills" htmlFor="pool-skills">
+                <Input id="pool-skills" placeholder="Forklift licence, Food Safety" value={form.requiredSkills} onChange={(e) => setForm((p) => ({ ...p, requiredSkills: e.target.value }))} />
+              </FormField>
               <FormField label="Description" htmlFor="pool-desc">
                 <Textarea id="pool-desc" value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} />
               </FormField>
-              <Button type="submit" disabled={busy}>{busy ? 'Posting…' : 'Post Shift'}</Button>
+              <div className="flex justify-end">
+                <Button type="submit" disabled={busy}>{busy ? 'Posting…' : 'Publish Shift'}</Button>
+              </div>
             </form>
           </CardContent>
         </Card>
@@ -260,16 +299,17 @@ export default function WorkforcePoolPage({ orgId, isManager }: { orgId: number 
           getRowId={(r) => r.id}
           emptyState="No applicants yet."
           columns={[
-            { key: 'manaUserId', header: 'Worker', cell: (r) => `Worker #${r.manaUserId}` },
-            { key: 'status', header: 'Status', cell: (r) => <Badge variant={r.status === 'ACCEPTED' ? 'success' : r.status === 'REJECTED' ? 'danger' : 'warning'}>{r.status}</Badge> },
+            { key: 'manaUserId', header: 'Worker', cell: (r) => <span className="font-mono-num">Worker #{r.manaUserId}</span> },
+            { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
             {
               key: 'actions',
               header: 'Actions',
+              align: 'right',
               cell: (r) =>
                 isManager && r.status === 'APPLIED' ? (
-                  <div className="flex gap-2">
+                  <div className="flex justify-end gap-2">
                     <Button size="sm" disabled={busy} onClick={() => void handleRespond(r.id, 'ACCEPTED')}>Accept</Button>
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void handleRespond(r.id, 'REJECTED')}>Reject</Button>
+                    <Button size="sm" variant="outline" className="text-[var(--destructive)]" disabled={busy} onClick={() => void handleRespond(r.id, 'REJECTED')}>Reject</Button>
                   </div>
                 ) : '—',
             },

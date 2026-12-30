@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { MwForecastSummary } from '@manacommunityapp/types';
-import { Badge, Button, Card, CardContent, DataTable, EmptyState, FormField, Input, Modal, NotificationBanner, PageHeader, Select, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, DataTable, EmptyState, FormField, Input, Modal, NotificationBanner, PageHeader, Select, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { workforceApi } from './lib/api';
+import { ForecastIcon, PlusIcon } from './components/Icons';
 
 export default function ForecastingPage({ orgId, isManager }: { orgId: number | null; isManager: boolean }) {
   const [summary, setSummary] = useState<MwForecastSummary | null>(null);
@@ -77,39 +78,49 @@ export default function ForecastingPage({ orgId, isManager }: { orgId: number | 
         description="Rolling demand projections, staffing gap telemetry, and automated weekly snapshots."
         actions={
           isManager ? (
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setSnapOpen(true)}>Add Snapshot</Button>
-              <Button disabled={busy} onClick={() => void handleGenerate()}>Generate Projections</Button>
+            <div className="flex flex-wrap gap-2.5">
+              <Button variant="outline" leftIcon={<PlusIcon size={15} />} onClick={() => setSnapOpen(true)}>Add Snapshot</Button>
+              <Button leftIcon={<ForecastIcon size={15} />} disabled={busy} onClick={() => void handleGenerate()}>Generate Projections</Button>
             </div>
           ) : undefined
         }
       />
-      {message ? <NotificationBanner variant={message.kind}>{message.text}</NotificationBanner> : null}
+      {message ? <NotificationBanner variant={message.kind} onDismiss={() => setMessage(null)}>{message.text}</NotificationBanner> : null}
 
       <div className="grid gap-4 sm:grid-cols-3">
         {gapEntries.length === 0 ? (
-          <StatCard label="Unfulfilled Gap" value={0} />
+          <StatCard label="Unfulfilled Gap" value={<span className="font-mono-num">0</span>} icon={<ForecastIcon size={18} />} />
         ) : (
-          gapEntries.map(([mod, gap]) => <StatCard key={mod} label={`${mod} Gap`} value={gap} />)
+          gapEntries.map(([mod, gap]) => (
+            <StatCard
+              key={mod}
+              label={`${mod} Gap`}
+              value={<span className="font-mono-num">{gap}</span>}
+              helper="Projected staffing shortfall"
+              icon={<ForecastIcon size={18} />}
+            />
+          ))
         )}
       </div>
 
       <Card>
-        <CardContent className="space-y-3 p-5">
-          <h2 className="text-base font-semibold">Projections ({summary?.config.horizonWeeks ?? 4}-week horizon)</h2>
+        <CardHeader className="flex-row items-center justify-between gap-2">
+          <CardTitle>Demand Projections ({summary?.config.horizonWeeks ?? 4}-week horizon)</CardTitle>
+        </CardHeader>
+        <CardContent>
           <DataTable
             rows={summary?.projections ?? []}
             getRowId={(r) => r.id}
             emptyState="No projections generated yet."
             columns={[
-              { key: 'projectedWeek', header: 'Week Starting' },
-              { key: 'sourceModule', header: 'Module', cell: (r) => <Badge variant="default">{r.sourceModule}</Badge> },
-              { key: 'projectedDemand', header: 'Projected Demand' },
+              { key: 'projectedWeek', header: 'Week Starting', cell: (r) => <span className="font-mono-num text-xs">{r.projectedWeek}</span> },
+              { key: 'sourceModule', header: 'Module', cell: (r) => <Badge variant="primary">{r.sourceModule}</Badge> },
+              { key: 'projectedDemand', header: 'Projected Demand', cell: (r) => <span className="font-mono-num font-semibold">{r.projectedDemand}</span> },
               {
                 key: 'confidencePct',
                 header: 'Confidence',
                 cell: (r) => (
-                  <Badge variant={r.confidencePct >= 70 ? 'success' : r.confidencePct >= 50 ? 'warning' : 'danger'}>
+                  <Badge variant={r.confidencePct >= 70 ? 'success' : r.confidencePct >= 50 ? 'warning' : 'danger'} className="font-mono-num">
                     {r.confidencePct}%
                   </Badge>
                 ),
@@ -120,18 +131,18 @@ export default function ForecastingPage({ orgId, isManager }: { orgId: number | 
       </Card>
 
       <Card>
-        <CardContent className="space-y-3 p-5">
-          <h2 className="text-base font-semibold">Recent Snapshots</h2>
+        <CardHeader><CardTitle>Recent Weekly Snapshots</CardTitle></CardHeader>
+        <CardContent>
           <DataTable
             rows={summary?.recentSnapshots ?? []}
             getRowId={(r) => r.id}
             emptyState="No snapshots recorded yet."
             columns={[
-              { key: 'weekStartDate', header: 'Week' },
+              { key: 'weekStartDate', header: 'Week', cell: (r) => <span className="font-mono-num text-xs">{r.weekStartDate}</span> },
               { key: 'sourceModule', header: 'Module' },
-              { key: 'demandUnits', header: 'Demand' },
-              { key: 'fulfilledUnits', header: 'Fulfilled' },
-              { key: 'workerCount', header: 'Workers' },
+              { key: 'demandUnits', header: 'Demand', cell: (r) => <span className="font-mono-num text-xs">{r.demandUnits}</span> },
+              { key: 'fulfilledUnits', header: 'Fulfilled', cell: (r) => <span className="font-mono-num text-xs">{r.fulfilledUnits}</span> },
+              { key: 'workerCount', header: 'Workers', cell: (r) => <span className="font-mono-num text-xs">{r.workerCount}</span> },
             ]}
           />
         </CardContent>
@@ -151,13 +162,19 @@ export default function ForecastingPage({ orgId, isManager }: { orgId: number | 
               </Select>
             </FormField>
             <FormField label="Demand Units" htmlFor="snap-demand" required>
-              <Input id="snap-demand" type="number" min="0" value={snapForm.demandUnits} onChange={(e) => setSnapForm((p) => ({ ...p, demandUnits: e.target.value }))} required />
+              <Input id="snap-demand" type="number" min="0" className="font-mono-num" value={snapForm.demandUnits} onChange={(e) => setSnapForm((p) => ({ ...p, demandUnits: e.target.value }))} required />
             </FormField>
             <FormField label="Fulfilled Units" htmlFor="snap-fulfilled" required>
-              <Input id="snap-fulfilled" type="number" min="0" value={snapForm.fulfilledUnits} onChange={(e) => setSnapForm((p) => ({ ...p, fulfilledUnits: e.target.value }))} required />
+              <Input id="snap-fulfilled" type="number" min="0" className="font-mono-num" value={snapForm.fulfilledUnits} onChange={(e) => setSnapForm((p) => ({ ...p, fulfilledUnits: e.target.value }))} required />
+            </FormField>
+            <FormField label="Avg Pay Rate (₹)" htmlFor="snap-rate">
+              <Input id="snap-rate" type="number" min="0" step="0.01" className="font-mono-num" value={snapForm.avgPayRate} onChange={(e) => setSnapForm((p) => ({ ...p, avgPayRate: e.target.value }))} />
+            </FormField>
+            <FormField label="Worker Count" htmlFor="snap-workers" required>
+              <Input id="snap-workers" type="number" min="0" className="font-mono-num" value={snapForm.workerCount} onChange={(e) => setSnapForm((p) => ({ ...p, workerCount: e.target.value }))} required />
             </FormField>
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-3">
             <Button type="button" variant="outline" onClick={() => setSnapOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={busy}>Save Snapshot</Button>
           </div>

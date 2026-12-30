@@ -1,15 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createAutomationApi } from '@manacommunityapp/api-sdk';
 import type { MwJobApplication, MwJobListing } from '@manacommunityapp/types';
-import { Badge, Button, Card, CardContent, DataTable, FormField, Input, Modal, NotificationBanner, PageHeader, Select, Textarea } from '@manacommunityapp/ui-kit';
+import { Button, DataTable, FormField, Input, Modal, NotificationBanner, PageHeader, Select, Textarea } from '@manacommunityapp/ui-kit';
 import { workforceApi } from './lib/api';
 import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 import { NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { PlusIcon, SearchIcon } from './components/Icons';
+import { StatusBadge } from './components/StatusBadge';
+import { UnderlineTabs, type UnderlineTabItem } from './components/UnderlineTabs';
 
 const automationApi = createAutomationApi();
+type JobTab = 'board' | 'myapps' | 'manage';
 
 export default function JobBoardPage({ orgId, isManager }: { orgId: number | null; isManager: boolean }) {
-  const [tab, setTab] = useState<'board' | 'myapps' | 'manage'>('board');
+  const [tab, setTab] = useState<JobTab>('board');
   const [search, setSearch] = useState('');
   const [jobs, setJobs] = useState<MwJobListing[]>([]);
   const [myApps, setMyApps] = useState<MwJobApplication[]>([]);
@@ -94,7 +98,10 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
   async function viewApplicants(job: MwJobListing) {
     if (!orgId) return;
     setSelectedJob(job);
-    const list = await workforceApi.getJobApplications(orgId, job.id).catch((cause: unknown) => { setMessage({ kind: 'error', text: cause instanceof Error ? cause.message : 'Could not load the applicants.' }); return []; });
+    const list = await workforceApi.getJobApplications(orgId, job.id).catch((cause: unknown) => {
+      setMessage({ kind: 'error', text: cause instanceof Error ? cause.message : 'Could not load the applicants.' });
+      return [];
+    });
     setApplicants(list);
   }
 
@@ -126,57 +133,94 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
     }
   }
 
+  const tabs: UnderlineTabItem<JobTab>[] = [
+    { id: 'board', label: 'Community Board', badge: jobs.length },
+    { id: 'myapps', label: 'My Applications', badge: myApps.length },
+    ...(orgId ? [{ id: 'manage' as const, label: 'Manage Listings', badge: orgJobs.length }] : []),
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Mana Community Job Board"
         description="Discover full-time, part-time, gig, and internship openings across Mana businesses and manage hiring pipelines."
-        actions={<div className="flex gap-2">
-          <Button variant="outline" disabled={busy} onClick={() => void (async () => {
-            setBusy(true);
-            try {
-              const res = await automationApi.triggerWorkflow<object, { summary: string }>(
-                'jobs-posting-review',
-                { activeJobs: jobs.length, orgId },
-              );
-              setAiInsight(res.status === 'success' ? res.data.summary : 'The AI hiring review is not available right now, so nothing was checked.');
-            } finally { setBusy(false); }
-          })()}>AI Hiring Insights</Button>
-          {orgId && isManager ? <Button onClick={() => setPostOpen(true)}>Post Job</Button> : null}
-        </div>}
+        actions={
+          <div className="flex flex-wrap gap-2.5">
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => void (async () => {
+                setBusy(true);
+                try {
+                  const res = await automationApi.triggerWorkflow<object, { summary: string }>(
+                    'jobs-posting-review',
+                    { activeJobs: jobs.length, orgId },
+                  );
+                  setAiInsight(res.status === 'success' ? res.data.summary : 'The AI hiring review is not available right now, so nothing was checked.');
+                } finally { setBusy(false); }
+              })()}
+            >
+              AI Hiring Insights
+            </Button>
+            {orgId && isManager ? (
+              <Button leftIcon={<PlusIcon size={16} />} onClick={() => setPostOpen(true)}>Post Job</Button>
+            ) : null}
+          </div>
+        }
       />
-      {aiInsight ? <NotificationBanner variant="info">{aiInsight}</NotificationBanner> : null}
-      {message ? <NotificationBanner variant={message.kind}>{message.text}</NotificationBanner> : null}
+
+      {aiInsight ? <NotificationBanner variant="info" onDismiss={() => setAiInsight('')}>{aiInsight}</NotificationBanner> : null}
+      {message ? <NotificationBanner variant={message.kind} onDismiss={() => setMessage(null)}>{message.text}</NotificationBanner> : null}
       {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void refresh()} />}
 
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant={tab === 'board' ? 'primary' : 'outline'} onClick={() => setTab('board')}>Community Board</Button>
-        <Button size="sm" variant={tab === 'myapps' ? 'primary' : 'outline'} onClick={() => setTab('myapps')}>My Applications ({myApps.length})</Button>
-        {orgId ? <Button size="sm" variant={tab === 'manage' ? 'primary' : 'outline'} onClick={() => setTab('manage')}>Manage Listings</Button> : null}
-      </div>
+      <UnderlineTabs ariaLabel="Job board sections" tabs={tabs} value={tab} onChange={setTab} />
 
       {tab === 'board' ? (
         <div className="space-y-4">
-          <div className="flex max-w-md gap-2">
-            <Input id="job-search" aria-label="Search jobs" placeholder="Search job title…" value={search} onChange={(e) => setSearch(e.target.value)} />
-            <Button variant="outline" onClick={() => void refresh()} disabled={loading}>Search</Button>
-          </div>
+          <form
+            className="flex max-w-md gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void refresh();
+            }}
+          >
+            <div className="relative flex-1">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]">
+                <SearchIcon size={15} />
+              </span>
+              <Input
+                id="job-search"
+                aria-label="Search jobs"
+                placeholder="Search by job title…"
+                className="pl-9"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <Button type="submit" variant="outline" disabled={loading}>Search</Button>
+          </form>
+
           <DataTable
             loading={loading}
             rows={jobs}
             getRowId={(r) => r.id}
             emptyState="No active job openings match your search."
             columns={[
-              { key: 'title', header: 'Role' },
+              { key: 'title', header: 'Role', cell: (r) => <span className="font-medium text-[var(--foreground)]">{r.title}</span> },
               { key: 'employmentType', header: 'Type' },
               { key: 'location', header: 'Location', cell: (r) => r.location ?? (r.isRemote ? 'Remote' : '—') },
-              { key: 'salary', header: 'Salary', cell: (r) => (r.salaryMin || r.salaryMax ? `₹${r.salaryMin ?? 0}–₹${r.salaryMax ?? 0}` : '—') },
+              {
+                key: 'salary',
+                header: 'Salary Range',
+                cell: (r) => <span className="font-mono-num text-xs">{r.salaryMin || r.salaryMax ? `₹${r.salaryMin ?? 0}–₹${r.salaryMax ?? 0}` : '—'}</span>,
+              },
               {
                 key: 'apply',
                 header: 'Action',
+                align: 'right',
                 cell: (r) =>
                   appliedJobIds.has(r.id) ? (
-                    <Badge variant="success">Applied</Badge>
+                    <StatusBadge status="APPLIED" label="Applied" />
                   ) : (
                     <Button size="sm" onClick={() => setApplyTarget(r)}>Apply</Button>
                   ),
@@ -192,9 +236,9 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
           getRowId={(r) => r.id}
           emptyState="No applications submitted yet."
           columns={[
-            { key: 'jobTitle', header: 'Job', cell: (r) => r.jobTitle ?? `Job #${r.jobId}` },
-            { key: 'status', header: 'Status', cell: (r) => <Badge variant={r.status === 'OFFERED' ? 'success' : r.status === 'REJECTED' ? 'danger' : 'warning'}>{r.status}</Badge> },
-            { key: 'appliedAt', header: 'Applied On', cell: (r) => new Date(r.appliedAt).toLocaleDateString() },
+            { key: 'jobTitle', header: 'Job', cell: (r) => <span className="font-medium">{r.jobTitle ?? `Job #${r.jobId}`}</span> },
+            { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
+            { key: 'appliedAt', header: 'Applied Date', cell: (r) => <span className="font-mono-num text-xs text-[var(--muted-foreground)]">{new Date(r.appliedAt).toLocaleDateString()}</span> },
           ]}
         />
       ) : null}
@@ -205,20 +249,21 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
           getRowId={(r) => r.id}
           emptyState="No job listings created for this organisation."
           columns={[
-            { key: 'title', header: 'Title' },
+            { key: 'title', header: 'Listing', cell: (r) => <span className="font-medium">{r.title}</span> },
             { key: 'employmentType', header: 'Type' },
-            { key: 'status', header: 'Status', cell: (r) => <Badge variant={r.status === 'ACTIVE' ? 'success' : 'default'}>{r.status}</Badge> },
+            { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
             {
               key: 'actions',
               header: 'Actions',
+              align: 'right',
               cell: (r) => (
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onClick={() => void viewApplicants(r)}>Pipeline</Button>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button size="sm" onClick={() => void viewApplicants(r)}>Pipeline</Button>
                   {isManager && r.status === 'ACTIVE' ? (
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction(() => workforceApi.pauseJobListing(orgId!, r.id))}>Pause</Button>
                   ) : null}
                   {isManager && r.status !== 'CLOSED' ? (
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction(() => workforceApi.closeJobListing(orgId!, r.id))}>Close</Button>
+                    <Button size="sm" variant="outline" className="text-[var(--destructive)]" disabled={busy} onClick={() => void runAction(() => workforceApi.closeJobListing(orgId!, r.id))}>Close</Button>
                   ) : null}
                 </div>
               ),
@@ -229,17 +274,17 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
 
       <Modal open={Boolean(applyTarget)} onClose={() => setApplyTarget(null)} title={`Apply: ${applyTarget?.title ?? ''}`}>
         <form className="space-y-4" onSubmit={submitApply}>
-          <FormField label="Cover Note" htmlFor="job-cover-note">
-            <Textarea id="job-cover-note" value={coverNote} onChange={(e) => setCoverNote(e.target.value)} placeholder="Describe your relevant experience…" />
+          <FormField label="Cover Note (Optional)" htmlFor="job-cover-note">
+            <Textarea id="job-cover-note" value={coverNote} onChange={(e) => setCoverNote(e.target.value)} placeholder="Share relevant experience…" />
           </FormField>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-3">
             <Button type="button" variant="outline" onClick={() => setApplyTarget(null)}>Cancel</Button>
             <Button type="submit" disabled={busy}>Submit Application</Button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={postOpen} onClose={() => setPostOpen(false)} title="Post Job Opening">
+      <Modal open={postOpen} onClose={() => setPostOpen(false)} title="Post Community Job">
         <form className="space-y-4" onSubmit={submitJob}>
           <FormField label="Job Title" htmlFor="new-job-title" required>
             <Input id="new-job-title" value={form.title} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} required />
@@ -258,10 +303,10 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
               <Input id="new-job-loc" value={form.location} onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))} />
             </FormField>
             <FormField label="Min Salary (₹)" htmlFor="new-job-min">
-              <Input id="new-job-min" type="number" min="0" value={form.salaryMin} onChange={(e) => setForm((p) => ({ ...p, salaryMin: e.target.value }))} />
+              <Input id="new-job-min" type="number" min="0" className="font-mono-num" value={form.salaryMin} onChange={(e) => setForm((p) => ({ ...p, salaryMin: e.target.value }))} />
             </FormField>
             <FormField label="Max Salary (₹)" htmlFor="new-job-max">
-              <Input id="new-job-max" type="number" min="0" value={form.salaryMax} onChange={(e) => setForm((p) => ({ ...p, salaryMax: e.target.value }))} />
+              <Input id="new-job-max" type="number" min="0" className="font-mono-num" value={form.salaryMax} onChange={(e) => setForm((p) => ({ ...p, salaryMax: e.target.value }))} />
             </FormField>
           </div>
           <FormField label="Required Skills" htmlFor="new-job-skills">
@@ -270,9 +315,9 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
           <FormField label="Description" htmlFor="new-job-desc">
             <Textarea id="new-job-desc" value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} />
           </FormField>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-3">
             <Button type="button" variant="outline" onClick={() => setPostOpen(false)}>Cancel</Button>
-            <Button type="submit" disabled={busy}>Create Listing</Button>
+            <Button type="submit" disabled={busy}>Publish Job</Button>
           </div>
         </form>
       </Modal>
@@ -283,17 +328,18 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
           getRowId={(r) => r.id}
           emptyState="No applicants yet."
           columns={[
-            { key: 'manaUserId', header: 'Candidate', cell: (r) => `User #${r.manaUserId}` },
-            { key: 'status', header: 'Stage', cell: (r) => <Badge variant={r.status === 'OFFERED' ? 'success' : r.status === 'REJECTED' ? 'danger' : 'warning'}>{r.status}</Badge> },
+            { key: 'manaUserId', header: 'Candidate', cell: (r) => <span className="font-mono-num">User #{r.manaUserId}</span> },
+            { key: 'status', header: 'Stage', cell: (r) => <StatusBadge status={r.status} /> },
             {
               key: 'actions',
               header: 'Decision',
+              align: 'right',
               cell: (r) =>
                 isManager ? (
-                  <div className="flex gap-1.5">
+                  <div className="flex justify-end gap-1.5">
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => void updateApplicant(r.id, 'SHORTLISTED')}>Shortlist</Button>
                     <Button size="sm" disabled={busy} onClick={() => void updateApplicant(r.id, 'OFFERED')}>Offer</Button>
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void updateApplicant(r.id, 'REJECTED')}>Reject</Button>
+                    <Button size="sm" variant="outline" className="text-[var(--destructive)]" disabled={busy} onClick={() => void updateApplicant(r.id, 'REJECTED')}>Reject</Button>
                   </div>
                 ) : '—',
             },
