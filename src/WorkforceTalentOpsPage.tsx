@@ -360,8 +360,10 @@ export default function WorkforceTalentOpsPage({
     e.preventDefault();
     if (!selectedPostingId || !applicantName.trim() || !applicantEmail.trim()) return;
     void runAction('Applicant added.', async () => {
+      const [firstName, ...rest] = applicantName.trim().split(/\s+/);
       await api.post(`/v1/hr/recruitment/organizations/${orgId}/postings/${selectedPostingId}/applicants`, {
-        fullName: applicantName.trim(),
+        firstName,
+        lastName: rest.join(' ') || undefined,
         email: applicantEmail.trim(),
       });
       setApplicantName('');
@@ -814,7 +816,7 @@ export default function WorkforceTalentOpsPage({
                       {applicants.map((ap, idx) => (
                         <div key={String(ap.id ?? idx)} className="flex items-center justify-between py-2.5 text-sm first:pt-0 last:pb-0">
                           <div>
-                            <p className="font-medium text-[var(--foreground)]">{textOf(ap, 'fullName', 'name')}</p>
+                            <p className="font-medium text-[var(--foreground)]">{[ap.firstName, ap.lastName].filter(Boolean).join(' ') || '-'}</p>
                             <p className="text-xs text-[var(--muted-foreground)]">{textOf(ap, 'email')}</p>
                           </div>
                           <StatusBadge status={textOf(ap, 'status')} />

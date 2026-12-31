@@ -18,6 +18,19 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
   return '—';
 }
 
+/** "2027-01" as the month and year the server asks for. */
+function monthAndYear(period: string): { month: number; year: number } {
+  const [year, month] = period.trim().split('-').map(Number);
+  return { month, year };
+}
+
+/** The month a pay run or payslip is for, as YYYY-MM. */
+function payPeriodOf(row: PortalRecord): string {
+  const run = (row.payrollRun && typeof row.payrollRun === 'object' ? row.payrollRun : row) as PortalRecord;
+  if (run.payrollYear && run.payrollMonth) return `${String(run.payrollYear)}-${String(run.payrollMonth).padStart(2, '0')}`;
+  return textOf(row, 'payPeriod', 'month');
+}
+
 export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: number | null; isManager: boolean; isHr: boolean }) {
   const [tab, setTab] = useState<HrTab>('payroll');
   const [loading, setLoading] = useState(true);
@@ -119,7 +132,7 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
                 getRowId={(r, i) => String(r.id ?? i)}
                 emptyState="No payslips available yet. Published monthly salary slips appear here."
                 columns={[
-                  { key: 'payPeriod', header: 'Pay Period', cell: (ps) => textOf(ps, 'payPeriod', 'month') },
+                  { key: 'payPeriod', header: 'Pay Period', cell: (ps) => payPeriodOf(ps) },
                   { key: 'netPay', header: 'Net Pay', cell: (ps) => <span className="font-mono-num font-semibold">INR {textOf(ps, 'netPay', 'netSalary')}</span> },
                   { key: 'status', header: 'Status', cell: () => <StatusBadge status="PAID" label="Paid" /> },
                 ]}
@@ -138,7 +151,7 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
     e.preventDefault();
     if (!agencyName.trim()) return;
     void runAction('Contractor agency added.', async () => {
-      await ext.createHrContractorAgency(orgId!, { name: agencyName.trim() });
+      await ext.createHrContractorAgency(orgId!, { agencyName: agencyName.trim() });
       setAgencyName('');
     });
   }
@@ -160,8 +173,8 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
               />
               <Button
                 leftIcon={<PlusIcon size={16} />}
-                disabled={busy || !runPeriod.trim()}
-                onClick={() => void runAction('Payroll run created.', () => ext.createHrPayrollRun(orgId, { payPeriod: runPeriod.trim() }))}
+                disabled={busy || !/^\d{4}-(0[1-9]|1[0-2])$/.test(runPeriod.trim())}
+                onClick={() => void runAction('Payroll run created.', () => ext.createHrPayrollRun(orgId, monthAndYear(runPeriod)))}
               >
                 Create Pay Run
               </Button>
@@ -226,7 +239,7 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
               emptyState="No payroll runs created yet."
               columns={[
                 { key: 'id', header: 'Run ID', cell: (r) => <span className="font-mono-num text-xs text-[var(--muted-foreground)]">{textOf(r, 'runCode', 'id')}</span> },
-                { key: 'payPeriod', header: 'Pay Period', cell: (r) => <span className="font-medium">{textOf(r, 'payPeriod', 'name')}</span> },
+                { key: 'payPeriod', header: 'Pay Period', cell: (r) => <span className="font-medium">{payPeriodOf(r)}</span> },
                 { key: 'grossTotal', header: 'Gross Total', cell: (r) => <span className="font-mono-num text-xs">{r.grossTotal !== undefined ? `INR ${String(r.grossTotal)}` : '—'}</span> },
                 { key: 'status', header: 'Status', cell: (r) => <StatusBadge status={textOf(r, 'status')} /> },
                 {
@@ -256,7 +269,7 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
               getRowId={(r, i) => String(r.id ?? i)}
               emptyState="No payslips available yet. Published monthly salary slips appear here."
               columns={[
-                { key: 'payPeriod', header: 'Pay Period', cell: (ps) => textOf(ps, 'payPeriod', 'month') },
+                { key: 'payPeriod', header: 'Pay Period', cell: (ps) => payPeriodOf(ps) },
                 { key: 'netPay', header: 'Net Pay', cell: (ps) => <span className="font-mono-num font-semibold">INR {textOf(ps, 'netPay', 'netSalary')}</span> },
                 { key: 'status', header: 'Status', cell: (ps) => <StatusBadge status={textOf(ps, 'status') === '—' ? 'PAID' : textOf(ps, 'status')} /> },
               ]}
@@ -418,9 +431,9 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
               getRowId={(r, i) => String(r.id ?? i)}
               emptyState="No contractor agencies registered yet."
               columns={[
-                { key: 'name', header: 'Agency', cell: (ag) => <span className="font-medium">{textOf(ag, 'name', 'agencyName')}</span> },
-                { key: 'contact', header: 'Contact', cell: (ag) => <span className="text-xs text-[var(--muted-foreground)]">{textOf(ag, 'contactEmail', 'phone')}</span> },
-                { key: 'status', header: 'Status', cell: (ag) => <StatusBadge status={textOf(ag, 'status')} /> },
+                { key: 'name', header: 'Agency', cell: (ag) => <span className="font-medium">{textOf(ag, 'agencyName', 'name')}</span> },
+                { key: 'contact', header: 'Contact', cell: (ag) => <span className="text-xs text-[var(--muted-foreground)]">{textOf(ag, 'email', 'phone')}</span> },
+                { key: 'status', header: 'Status', cell: (ag) => <StatusBadge status={textOf(ag, 'complianceStatus', 'status')} /> },
               ]}
             />
           </div>
