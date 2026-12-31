@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { createAutomationApi } from '@manacommunityapp/api-sdk';
+import { createAutomationApi, createNodApi, NOD_PORTAL_PROFILES } from '@manacommunityapp/api-sdk';
 import type { MwJobApplication, MwJobListing } from '@manacommunityapp/types';
-import { Button, DataTable, FormField, Input, Modal, NotificationBanner, PageHeader, Select, Textarea } from '@manacommunityapp/ui-kit';
+import { Button, DataTable, FormField, Input, Modal, NodControlPanel, NotificationBanner, PageHeader, Select, Textarea } from '@manacommunityapp/ui-kit';
 import { workforceApi } from './lib/api';
 import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 import { NO_PROBLEMS, trackLoads } from './lib/loadProblems';
@@ -10,6 +10,8 @@ import { StatusBadge } from './components/StatusBadge';
 import { UnderlineTabs, type UnderlineTabItem } from './components/UnderlineTabs';
 
 const automationApi = createAutomationApi();
+const nodApi = createNodApi({ portal: 'workforce' });
+const nodProfile = NOD_PORTAL_PROFILES.workforce;
 type JobTab = 'board' | 'myapps' | 'manage';
 
 export default function JobBoardPage({ orgId, isManager }: { orgId: number | null; isManager: boolean }) {
@@ -346,6 +348,15 @@ export default function JobBoardPage({ orgId, isManager }: { orgId: number | nul
           ]}
         />
       </Modal>
+
+      <NodControlPanel
+        client={nodApi}
+        appId={nodProfile.id}
+        portalName={nodProfile.name}
+        skillName={nodProfile.skill}
+        defaultWorkflow={nodProfile.defaultWorkflows[0]}
+        guardrails={nodProfile.guardrails}
+      />
     </div>
   );
 }
