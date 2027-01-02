@@ -18,6 +18,8 @@ import {
   Textarea,
 } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { findLoadProblems, NO_PROBLEMS, type LoadProblems } from './lib/loadProblems';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 import { BoxIcon, BriefcaseIcon, DownloadIcon, SchoolIcon, SupportIcon } from './components/Icons';
 import { StatusBadge } from './components/StatusBadge';
 import { UnderlineTabs, type UnderlineTabItem } from './components/UnderlineTabs';
@@ -74,6 +76,7 @@ export default function WorkforceTalentOpsPage({
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
+  const [problems, setProblems] = useState<LoadProblems>(NO_PROBLEMS);
 
   const [myEmployeeId, setMyEmployeeId] = useState<number | null>(null);
   const [assets, setAssets] = useState<AnyRec[]>([]);
@@ -154,6 +157,12 @@ export default function WorkforceTalentOpsPage({
         api.get<unknown>(`/v1/hr/organizations/${orgId}/employees/hierarchy`),
       ]);
 
+      setProblems(
+        findLoadProblems(
+          ['assets', 'my tickets', ...(isManager ? ['open HR tickets'] : []), 'announcements', 'training programs', 'appraisal cycles', 'job postings', 'saved reports', 'departments', 'branches', 'org chart'],
+          isManager ? core : [core[0], core[1], core[3], core[4], core[5], core[6], core[7], core[8], core[9], core[10]],
+        ),
+      );
       setAssets(core[0].status === 'fulfilled' ? asList(core[0].value) : []);
       setMyTickets(core[1].status === 'fulfilled' ? asList(core[1].value) : []);
       setOpenTickets(core[2].status === 'fulfilled' ? asList(core[2].value) : []);
@@ -395,6 +404,7 @@ export default function WorkforceTalentOpsPage({
           {notice.text}
         </NotificationBanner>
       )}
+      <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard

@@ -3,6 +3,8 @@ import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, DataTable, EmptyState, FormField, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import { localMonth } from './lib/dates';
+import { findLoadProblems, NO_PROBLEMS, type LoadProblems } from './lib/loadProblems';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 import { AlertTriangleIcon, BuildingIcon, PaymentsIcon, PendingActionsIcon, PlusIcon, ShieldCheckIcon } from './components/Icons';
 import { StatusBadge } from './components/StatusBadge';
 import { UnderlineTabs } from './components/UnderlineTabs';
@@ -36,6 +38,7 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
+  const [problems, setProblems] = useState<LoadProblems>(NO_PROBLEMS);
 
   const [runs, setRuns] = useState<PortalRecord[]>([]);
   const [payslips, setPayslips] = useState<PortalRecord[]>([]);
@@ -71,6 +74,7 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
       // A list this person may not see is refused; clear it so the last organisation's records do not stay on screen.
       setPayslips(payslipRes.status === 'fulfilled' ? payslipRes.value : []);
       if (orgId === null) {
+        setProblems(findLoadProblems(['payslips'], [payslipRes]));
         setRuns([]);
         setLeaves([]);
         setExpenses([]);
@@ -80,6 +84,12 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
         setAgencies([]);
         setWorkers([]);
       } else {
+        setProblems(
+          findLoadProblems(
+            ['payslips', 'payroll runs', 'leave requests', 'expense claims', 'timesheets', 'compliance alerts', 'TimeGuard anomalies', 'contractor agencies', 'contractor workers'],
+            [payslipRes, ...orgRes],
+          ),
+        );
         setRuns(orgRes[0]?.status === 'fulfilled' ? orgRes[0].value : []);
         setLeaves(orgRes[1]?.status === 'fulfilled' ? orgRes[1].value : []);
         setExpenses(orgRes[2]?.status === 'fulfilled' ? orgRes[2].value : []);
@@ -184,6 +194,7 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
       />
 
       {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
+      <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -247,12 +258,20 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
                   header: 'Actions',
                   align: 'right',
                   cell: (run) => {
-                    const id = String(run.id ?? '');
+                    const id = run.id == null ? '' : String(run.id);
+                    const st = String(run.status ?? '').toUpperCase();
                     if (!isHr || !id) return <span className="text-xs text-[var(--muted-foreground)]">View only</span>;
+                    if (st === 'PUBLISHED' || st === 'PAID') {
+                      return <span className="text-xs text-[var(--muted-foreground)]">Published</span>;
+                    }
                     return (
                       <div className="flex flex-wrap justify-end gap-1.5">
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Payroll processed.', () => ext.processHrPayrollRun(orgId, id))}>Process</Button>
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Payroll approved.', () => ext.approveHrPayrollRun(orgId, id))}>Approve</Button>
+                        {st !== 'PROCESSED' && st !== 'APPROVED' && (
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Payroll processed.', () => ext.processHrPayrollRun(orgId, id))}>Process</Button>
+                        )}
+                        {st !== 'APPROVED' && (
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Payroll approved.', () => ext.approveHrPayrollRun(orgId, id))}>Approve</Button>
+                        )}
                         <Button size="sm" disabled={busy} onClick={() => void runAction('Payslips published.', () => ext.publishHrPayrollRun(orgId, id))}>Publish</Button>
                       </div>
                     );
@@ -289,16 +308,16 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
                 <p className="py-4 text-sm text-[var(--muted-foreground)]">No pending leave requests.</p>
               ) : (
                 leaves.map((l, idx) => {
-                  const id = String(l.id ?? idx);
+                  const id = l.id == null ? null : String(l.id);
                   return (
-                    <div key={id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <div key={id ?? `leave-${idx}`} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-[var(--foreground)]">{textOf(l, 'employeeName', 'leaveType')}</p>
                         <p className="font-mono-num text-xs text-[var(--muted-foreground)]">{textOf(l, 'fromDate', 'status')}</p>
                       </div>
                       <div className="flex shrink-0 gap-1.5">
-                        <Button size="sm" disabled={busy} onClick={() => void runAction('Leave approved.', () => ext.approveHrLeaveRequest(id))}>Approve</Button>
-                        <Button size="sm" variant="outline" className="text-[var(--destructive)]" disabled={busy} onClick={() => void runAction('Leave rejected.', () => ext.rejectHrLeaveRequest(id))}>Reject</Button>
+                        <Button size="sm" disabled={busy || !id} onClick={() => id && void runAction('Leave approved.', () => ext.approveHrLeaveRequest(id))}>Approve</Button>
+                        <Button size="sm" variant="outline" className="text-[var(--destructive)]" disabled={busy || !id} onClick={() => id && void runAction('Leave rejected.', () => ext.rejectHrLeaveRequest(id))}>Reject</Button>
                       </div>
                     </div>
                   );
@@ -316,14 +335,14 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
                 <p className="py-4 text-sm text-[var(--muted-foreground)]">No pending expense claims.</p>
               ) : (
                 expenses.map((ex, idx) => {
-                  const id = String(ex.id ?? idx);
+                  const id = ex.id == null ? null : String(ex.id);
                   return (
-                    <div key={id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <div key={id ?? `expense-${idx}`} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-[var(--foreground)]">{textOf(ex, 'title', 'category')}</p>
                         <p className="font-mono-num text-xs text-[var(--muted-foreground)]">INR {textOf(ex, 'amount')}</p>
                       </div>
-                      <Button size="sm" disabled={busy} onClick={() => void runAction('Expense approved.', () => ext.approveHrExpenseClaim(orgId, id))}>Approve</Button>
+                      <Button size="sm" disabled={busy || !id} onClick={() => id && void runAction('Expense approved.', () => ext.approveHrExpenseClaim(orgId, id))}>Approve</Button>
                     </div>
                   );
                 })
@@ -340,14 +359,14 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
                 <p className="py-4 text-sm text-[var(--muted-foreground)]">No pending timesheets.</p>
               ) : (
                 timesheets.map((ts, idx) => {
-                  const id = String(ts.id ?? idx);
+                  const id = ts.id == null ? null : String(ts.id);
                   return (
-                    <div key={id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <div key={id ?? `ts-${idx}`} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-[var(--foreground)]">{textOf(ts, 'employeeName', 'weekLabel')}</p>
                         <p className="font-mono-num text-xs text-[var(--muted-foreground)]">{textOf(ts, 'totalHours', 'weekStartDate')}</p>
                       </div>
-                      <Button size="sm" disabled={busy} onClick={() => void runAction('Timesheet approved.', () => ext.approveHrTimesheet(id))}>Approve</Button>
+                      <Button size="sm" disabled={busy || !id} onClick={() => id && void runAction('Timesheet approved.', () => ext.approveHrTimesheet(id))}>Approve</Button>
                     </div>
                   );
                 })
