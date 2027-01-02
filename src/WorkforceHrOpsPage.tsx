@@ -380,7 +380,7 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
                         <p className="text-sm font-medium text-[var(--foreground)]">{textOf(al, 'title', 'alertType')}</p>
                         <p className="text-xs text-[var(--muted-foreground)]">{textOf(al, 'description', 'severity')}</p>
                       </div>
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Alert resolved.', () => ext.resolveHrComplianceAlert(orgId, String(al.id ?? idx)))}>Resolve</Button>
+                      <Button size="sm" variant="outline" disabled={busy || al.id == null} onClick={() => al.id != null && void runAction('Alert resolved.', () => ext.resolveHrComplianceAlert(orgId, String(al.id)))}>Resolve</Button>
                     </div>
                   ))
                 )}
@@ -399,7 +399,7 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
                         <p className="text-sm font-medium text-[var(--foreground)]">{textOf(an, 'employeeName', 'anomalyType')}</p>
                         <p className="text-xs text-[var(--muted-foreground)]">{textOf(an, 'details', 'anomalyDate')}</p>
                       </div>
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Anomaly resolved.', () => ext.resolveHrTimeguardAnomaly(orgId, String(an.id ?? idx)))}>Resolve</Button>
+                      <Button size="sm" variant="outline" disabled={busy || an.id == null} onClick={() => an.id != null && void runAction('Anomaly resolved.', () => ext.resolveHrTimeguardAnomaly(orgId, String(an.id)))}>Resolve</Button>
                     </div>
                   ))
                 )}
@@ -425,7 +425,7 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
             </Card>
           ) : null}
 
-          <div className={isManager ? 'lg:col-span-2' : 'lg:col-span-3'}>
+          <div className={`${isManager ? 'lg:col-span-2' : 'lg:col-span-3'} space-y-6`}>
             <DataTable
               rows={agencies}
               getRowId={(r, i) => String(r.id ?? i)}
@@ -436,6 +436,21 @@ export default function WorkforceHrOpsPage({ orgId, isManager, isHr }: { orgId: 
                 { key: 'status', header: 'Status', cell: (ag) => <StatusBadge status={textOf(ag, 'complianceStatus', 'status')} /> },
               ]}
             />
+            <Card>
+              <CardHeader><CardTitle>Contractor Workers ({workers.length})</CardTitle></CardHeader>
+              <CardContent>
+                <DataTable
+                  rows={workers}
+                  getRowId={(r, i) => String(r.id ?? i)}
+                  emptyState="No contractor workers linked yet."
+                  columns={[
+                    { key: 'name', header: 'Worker', cell: (w) => <span className="font-medium">{textOf(w, 'fullName', 'workerName', 'name')}</span> },
+                    { key: 'agency', header: 'Agency / Role', cell: (w) => <span className="text-xs text-[var(--muted-foreground)]">{textOf(w, 'agencyName', 'role', 'trade')}</span> },
+                    { key: 'status', header: 'Status', cell: (w) => <StatusBadge status={textOf(w, 'status', 'complianceStatus')} /> },
+                  ]}
+                />
+              </CardContent>
+            </Card>
           </div>
         </div>
       )}

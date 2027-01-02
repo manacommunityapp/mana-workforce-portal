@@ -319,11 +319,20 @@ export default function SkillPassportPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               {showAddWork ? (
-                <form className="grid gap-2 border-b border-[var(--border)] pb-4 sm:grid-cols-5" onSubmit={handleAddWork}>
+                <form className="grid gap-2 border-b border-[var(--border)] pb-4 sm:grid-cols-6 sm:items-center" onSubmit={handleAddWork}>
                   <Input id="work-emp" aria-label="Employer" placeholder="Employer *" value={workForm.employerName} onChange={(e) => setWorkForm((p) => ({ ...p, employerName: e.target.value }))} required />
                   <Input id="work-role" aria-label="Role" placeholder="Role" value={workForm.role} onChange={(e) => setWorkForm((p) => ({ ...p, role: e.target.value }))} />
                   <Input id="work-start" aria-label="Start date" type="date" value={workForm.startDate} onChange={(e) => setWorkForm((p) => ({ ...p, startDate: e.target.value }))} />
                   <Input id="work-end" aria-label="End date" type="date" disabled={workForm.isCurrent} value={workForm.endDate} onChange={(e) => setWorkForm((p) => ({ ...p, endDate: e.target.value }))} />
+                  <label className="flex items-center gap-1.5 text-xs font-medium text-[var(--foreground)]">
+                    <input
+                      id="work-current"
+                      type="checkbox"
+                      checked={workForm.isCurrent}
+                      onChange={(e) => setWorkForm((p) => ({ ...p, isCurrent: e.target.checked, endDate: e.target.checked ? '' : p.endDate }))}
+                    />
+                    Current role
+                  </label>
                   <Button type="submit" disabled={busy}>Add</Button>
                 </form>
               ) : null}

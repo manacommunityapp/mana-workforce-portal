@@ -205,6 +205,9 @@ export default function DutyHandoverPage({ orgId, isManager }: { orgId: number |
           <FormField label="Handover Notes" htmlFor="ho-notes">
             <Textarea id="ho-notes" value={form.notes} onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))} />
           </FormField>
+          <FormField label="Pending Tasks" htmlFor="ho-pending-tasks">
+            <Textarea id="ho-pending-tasks" placeholder="Items to follow up on next shift" value={form.pendingTasks} onChange={(e) => setForm((p) => ({ ...p, pendingTasks: e.target.value }))} />
+          </FormField>
           <label className="flex items-center gap-2 text-sm font-medium text-[var(--foreground)]">
             <input id="ho-incident" type="checkbox" className="h-4 w-4 rounded border-[var(--border)] text-[var(--primary)]" checked={form.incidentFlag} onChange={(e) => setForm((p) => ({ ...p, incidentFlag: e.target.checked }))} />
             Flag an incident during shift
