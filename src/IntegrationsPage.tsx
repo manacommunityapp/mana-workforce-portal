@@ -12,6 +12,7 @@ export default function IntegrationsPage({ orgId, isManager }: { orgId: number |
   const [pay, setPay] = useState({ baseDeliveryPay: '0', perKmRate: '0', onTimeBonus: '0' });
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [scores, setScores] = useState<Record<string, number>>({});
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   async function refresh() {
@@ -161,13 +162,25 @@ export default function IntegrationsPage({ orgId, isManager }: { orgId: number |
                   align: 'right',
                   cell: (r) =>
                     r.operationalAssignment.status !== 'COMPLETED' ? (
-                      <Button
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => void complete(workforceApi.completeFreshDelivery(orgId, r.id, r.estimatedKm ?? 1, true, 5))}
-                      >
-                        Mark Complete
-                      </Button>
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <select
+                          aria-label={`Delivery rating for #${r.id}`}
+                          className="h-8 rounded-md border border-[var(--border)] bg-[var(--card)] px-2 text-xs"
+                          value={scores[`fresh-${r.id}`] ?? 5}
+                          onChange={(e) => setScores((prev) => ({ ...prev, [`fresh-${r.id}`]: Number(e.target.value) }))}
+                        >
+                          {[5, 4, 3, 2, 1].map((n) => (
+                            <option key={n} value={n}>{n}/5</option>
+                          ))}
+                        </select>
+                        <Button
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void complete(workforceApi.completeFreshDelivery(orgId, r.id, r.estimatedKm ?? 1, true, scores[`fresh-${r.id}`] ?? 5))}
+                        >
+                          Mark Complete
+                        </Button>
+                      </div>
                     ) : '—',
                 },
               ]}
@@ -196,9 +209,21 @@ export default function IntegrationsPage({ orgId, isManager }: { orgId: number |
                     align: 'right',
                     cell: (r) =>
                       r.status !== 'COMPLETED' ? (
-                        <Button size="sm" disabled={busy} onClick={() => void complete(workforceApi.completeHomesAssignment(orgId, r.id, 5))}>
-                          Complete
-                        </Button>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <select
+                            aria-label={`Home service rating for #${r.id}`}
+                            className="h-8 rounded-md border border-[var(--border)] bg-[var(--card)] px-2 text-xs"
+                            value={scores[`homes-${r.id}`] ?? 5}
+                            onChange={(e) => setScores((prev) => ({ ...prev, [`homes-${r.id}`]: Number(e.target.value) }))}
+                          >
+                            {[5, 4, 3, 2, 1].map((n) => (
+                              <option key={n} value={n}>{n}/5</option>
+                            ))}
+                          </select>
+                          <Button size="sm" disabled={busy} onClick={() => void complete(workforceApi.completeHomesAssignment(orgId, r.id, scores[`homes-${r.id}`] ?? 5))}>
+                            Complete
+                          </Button>
+                        </div>
                       ) : '—',
                   },
                 ]}
@@ -226,9 +251,21 @@ export default function IntegrationsPage({ orgId, isManager }: { orgId: number |
                     align: 'right',
                     cell: (r) =>
                       r.status !== 'COMPLETED' ? (
-                        <Button size="sm" disabled={busy} onClick={() => void complete(workforceApi.completeSportsAssignment(orgId, r.id, 5))}>
-                          Complete
-                        </Button>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <select
+                            aria-label={`Sports staffing rating for #${r.id}`}
+                            className="h-8 rounded-md border border-[var(--border)] bg-[var(--card)] px-2 text-xs"
+                            value={scores[`sports-${r.id}`] ?? 5}
+                            onChange={(e) => setScores((prev) => ({ ...prev, [`sports-${r.id}`]: Number(e.target.value) }))}
+                          >
+                            {[5, 4, 3, 2, 1].map((n) => (
+                              <option key={n} value={n}>{n}/5</option>
+                            ))}
+                          </select>
+                          <Button size="sm" disabled={busy} onClick={() => void complete(workforceApi.completeSportsAssignment(orgId, r.id, scores[`sports-${r.id}`] ?? 5))}>
+                            Complete
+                          </Button>
+                        </div>
                       ) : '—',
                   },
                 ]}

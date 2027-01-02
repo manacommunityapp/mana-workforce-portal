@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { MwDutyHandover, MwOperationalAssignment } from '@manacommunityapp/types';
+import type { HrEmployeeSummary, MwDutyHandover, MwOperationalAssignment } from '@manacommunityapp/types';
 import { Badge, Button, DataTable, EmptyState, FormField, Input, Modal, NotificationBanner, PageHeader, Select, Textarea } from '@manacommunityapp/ui-kit';
 import { workforceApi } from './lib/api';
 import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
@@ -14,6 +14,8 @@ export default function DutyHandoverPage({ orgId, isManager }: { orgId: number |
   const [statusFilter, setStatusFilter] = useState('');
   const [handovers, setHandovers] = useState<MwDutyHandover[]>([]);
   const [assignments, setAssignments] = useState<MwOperationalAssignment[]>([]);
+  const [employees, setEmployees] = useState<HrEmployeeSummary[]>([]);
+  const [scores, setScores] = useState<Record<number, number>>({});
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ handoverFromEmployeeId: '', handoverToEmployeeId: '', location: '', notes: '', pendingTasks: '', incidentFlag: false, incidentDesc: '' });
   const [loading, setLoading] = useState(false);
@@ -26,12 +28,14 @@ export default function DutyHandoverPage({ orgId, isManager }: { orgId: number |
     setLoading(true);
     try {
       const loads = trackLoads();
-      const [hRes, aRes] = await Promise.all([
+      const [hRes, aRes, empRes] = await Promise.all([
         loads.load('handovers', workforceApi.getHandovers(orgId, date || undefined), []),
         loads.load('assignments', workforceApi.getOperationalAssignments(orgId, undefined, statusFilter || undefined), []),
+        workforceApi.getEmployees(orgId, { page: 0, size: 100 }).catch(() => null),
       ]);
       setHandovers(hRes);
       setAssignments(aRes);
+      setEmployees(empRes?.content ?? []);
       setProblems(loads.problems());
     } finally {
       setLoading(false);
@@ -181,7 +185,19 @@ export default function DutyHandoverPage({ orgId, isManager }: { orgId: number |
                   r.status === 'ASSIGNED' ? (
                     <Button size="sm" disabled={busy} onClick={() => void runAction(() => workforceApi.startOperationalAssignment(orgId, r.id))}>Start</Button>
                   ) : r.status === 'IN_PROGRESS' ? (
-                    <Button size="sm" disabled={busy} onClick={() => void runAction(() => workforceApi.completeOperationalAssignment(orgId, r.id, 5))}>Complete</Button>
+                    <div className="inline-flex items-center justify-end gap-2">
+                      <select
+                        aria-label={`Performance rating for assignment #${r.id}`}
+                        className="h-8 rounded-md border border-[var(--border)] bg-[var(--card)] px-2 text-xs"
+                        value={scores[r.id] ?? 5}
+                        onChange={(e) => setScores((prev) => ({ ...prev, [r.id]: Number(e.target.value) }))}
+                      >
+                        {[5, 4, 3, 2, 1].map((n) => (
+                          <option key={n} value={n}>{n}/5</option>
+                        ))}
+                      </select>
+                      <Button size="sm" disabled={busy} onClick={() => void runAction(() => workforceApi.completeOperationalAssignment(orgId, r.id, scores[r.id] ?? 5))}>Complete</Button>
+                    </div>
                   ) : '—',
               },
             ]}
@@ -192,11 +208,33 @@ export default function DutyHandoverPage({ orgId, isManager }: { orgId: number |
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="New Duty Handover">
         <form className="space-y-4" onSubmit={handleCreateHandover}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="From Employee ID" htmlFor="ho-from">
-              <Input id="ho-from" type="number" className="font-mono-num" value={form.handoverFromEmployeeId} onChange={(e) => setForm((p) => ({ ...p, handoverFromEmployeeId: e.target.value }))} />
+            <FormField label={employees.length ? 'From Employee' : 'From Employee ID'} htmlFor="ho-from">
+              {employees.length ? (
+                <Select id="ho-from" value={form.handoverFromEmployeeId} onChange={(e) => setForm((p) => ({ ...p, handoverFromEmployeeId: e.target.value }))}>
+                  <option value="">Select employee (optional)</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={String(emp.id)}>
+                      {[emp.firstName, emp.lastName].filter(Boolean).join(' ') || `Emp #${emp.id}`} (#{emp.employeeCode || emp.id})
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <Input id="ho-from" type="number" className="font-mono-num" value={form.handoverFromEmployeeId} onChange={(e) => setForm((p) => ({ ...p, handoverFromEmployeeId: e.target.value }))} />
+              )}
             </FormField>
-            <FormField label="To Employee ID" htmlFor="ho-to">
-              <Input id="ho-to" type="number" className="font-mono-num" value={form.handoverToEmployeeId} onChange={(e) => setForm((p) => ({ ...p, handoverToEmployeeId: e.target.value }))} />
+            <FormField label={employees.length ? 'To Employee' : 'To Employee ID'} htmlFor="ho-to">
+              {employees.length ? (
+                <Select id="ho-to" value={form.handoverToEmployeeId} onChange={(e) => setForm((p) => ({ ...p, handoverToEmployeeId: e.target.value }))}>
+                  <option value="">Select employee (optional)</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={String(emp.id)}>
+                      {[emp.firstName, emp.lastName].filter(Boolean).join(' ') || `Emp #${emp.id}`} (#{emp.employeeCode || emp.id})
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <Input id="ho-to" type="number" className="font-mono-num" value={form.handoverToEmployeeId} onChange={(e) => setForm((p) => ({ ...p, handoverToEmployeeId: e.target.value }))} />
+              )}
             </FormField>
           </div>
           <FormField label="Location" htmlFor="ho-loc">

@@ -105,6 +105,7 @@ export default function WorkforceTalentOpsPage({
   const [ticketCategory, setTicketCategory] = useState('HR_POLICY');
   const [ticketSubject, setTicketSubject] = useState('');
   const [ticketDescription, setTicketDescription] = useState('');
+  const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({});
   const [noticeTitle, setNoticeTitle] = useState('');
   const [noticeBody, setNoticeBody] = useState('');
 
@@ -589,22 +590,41 @@ export default function WorkforceTalentOpsPage({
                     <p className="text-sm text-[var(--muted-foreground)]">All team tickets resolved.</p>
                   ) : (
                     <div className="divide-y divide-[var(--border)]">
-                      {openTickets.map((t, idx) => (
-                        <div key={String(t.id ?? idx)} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                          <div>
-                            <p className="font-medium text-[var(--foreground)]">{textOf(t, 'subject')}</p>
-                            <p className="font-mono-num text-xs text-[var(--muted-foreground)]">{textOf(t, 'ticketNumber')} · {textOf(t, 'priority')}</p>
+                      {openTickets.map((t, idx) => {
+                        const tid = t.id == null ? null : String(t.id);
+                        return (
+                          <div key={tid ?? `t-${idx}`} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
+                            <div className="min-w-0 flex-1">
+                              <p className="font-medium text-[var(--foreground)]">{textOf(t, 'subject')}</p>
+                              <p className="font-mono-num text-xs text-[var(--muted-foreground)]">{textOf(t, 'ticketNumber')} · {textOf(t, 'priority')}</p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Input
+                                aria-label={`Resolution note for ${textOf(t, 'subject')}`}
+                                className="h-8 w-48 text-xs"
+                                placeholder="Resolution summary"
+                                value={tid ? (resolutionNotes[tid] ?? '') : ''}
+                                onChange={(e) => tid && setResolutionNotes((prev) => ({ ...prev, [tid]: e.target.value }))}
+                              />
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={busy || !tid}
+                                onClick={() =>
+                                  tid &&
+                                  void runAction('Ticket resolved.', () =>
+                                    api.post(`/v1/hr/operations/organizations/${orgId}/tickets/${tid}/resolve`, {
+                                      resolution: resolutionNotes[tid]?.trim() || 'Resolved via Workforce Portal',
+                                    }),
+                                  )
+                                }
+                              >
+                                Resolve
+                              </Button>
+                            </div>
                           </div>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy || !t.id}
-                            onClick={() => void runAction('Ticket resolved.', () => api.post(`/v1/hr/operations/organizations/${orgId}/tickets/${String(t.id)}/resolve`, { resolution: 'Resolved via Workforce Portal' }))}
-                          >
-                            Resolve
-                          </Button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
