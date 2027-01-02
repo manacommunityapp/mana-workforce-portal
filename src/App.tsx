@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
+import { createAnalyticsHubApi, createAuthApi, createMyAccessApi, createNodApi, listPortalNodModules, NOD_PORTAL_PROFILES, resolveNodModuleContext, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
 import type { HrOrganizationSummary } from '@manacommunityapp/types';
-import { AppShell, AuthPanel, Badge, Button, Card, CardContent, MyAccessView, PortalAnalyticsHubView, Select, Spinner, UserProfileMenu } from '@manacommunityapp/ui-kit';
+import { AppShell, AuthPanel, Badge, Button, Card, CardContent, MyAccessView, NodModuleDrawerButton, PortalAnalyticsHubView, Select, Spinner, UserProfileMenu } from '@manacommunityapp/ui-kit';
 import { api, onUnauthorized, workforceApi } from './lib/api';
 import { getOrgHrAccess, isWorkforceKnownRoute, resolveWorkforceRoute } from './lib/access';
 import {
@@ -40,9 +40,13 @@ import './index.css';
 const TALENT_OPS_TABS = new Set<TalentOpsTab>(['assets', 'helpdesk', 'learning', 'performance', 'recruitment', 'reports', 'org-chart']);
 
 const portalName = 'Mana Workforce';
+const portalId = 'workforce' as const;
 const auth = createAuthApi(api);
 const myAccess = createMyAccessApi(api);
 const analyticsApi = createAnalyticsHubApi(api);
+const nodApi = createNodApi(api);
+const nodProfile = NOD_PORTAL_PROFILES[portalId];
+const nodModules = listPortalNodModules(portalId);
 const workforceRule = getPortalAccessRule('workforce');
 
 const navGroups = [
@@ -265,11 +269,37 @@ function WorkforceWorkspace({ user, onLogout, busy }: { user: StoredUser; onLogo
             onNavigate={navigate}
             title="Workforce & HR Analytics"
             description="Organisation attendance, leaves, payroll metrics, and personal work history."
+            filterModules={(list) => {
+              const preferred = list.filter((m) => ['hr', 'my-work'].includes(m.key));
+              return preferred.length > 0 ? preferred : list;
+            }}
+            resolveLink={(link) => {
+              if (!link) return null;
+              const p = link.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
+              if (p === '/hrm' || p === '/attendance' || p === '/staff') return '/directory';
+              if (p === '/staff/payroll' || p === '/finance') return '/hr-ops';
+              if (p === '/workforce') return '/workforce-pool';
+              if (p === '/helpdesk' || p === '/notices') return '/helpdesk';
+              if (p === '/jobs') return '/job-board';
+              if (p === '/reports') return '/reports';
+              return null;
+            }}
           />
         ) : (
           <OverviewPage orgId={activeOrgId} organizations={organizations} isManager={isManager} onNavigate={navigate} />
         )}
       </AppShell>
+      <NodModuleDrawerButton
+        variant="floating"
+        client={nodApi}
+        appId={nodProfile.id}
+        portalName={nodProfile.name}
+        skillName={nodProfile.skill}
+        activeModule={resolveNodModuleContext(portalId, pathname)}
+        modules={nodModules}
+        reviewerName={user.fullName || user.email}
+        guardrails={nodProfile.guardrails}
+      />
     </PortalAccessProvider>
   );
 }
